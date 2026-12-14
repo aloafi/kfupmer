@@ -19,12 +19,45 @@ const SCORES_COMPACT = Array.from({ length: 8 }, (_, i) => 83 + i);
 let SCORES = SCORES_FULL;
 const dcode = (m) => (m.code === "BIOE Pre-Med" ? "Pre-Med" : m.code);
 
-let D, role = store.get("role", null), score = store.get("score", null), home = null, homeOpts = { comp: 0, p2: 0.25 }, cur = null, lastLab = null;
+let D, role = store.get("role", null), score = store.get("score", null), home = null, homeOpts = { comp: 0, p2: 0.25 }, cur = null;
+let heroDrawn = false;
+const heroSvg = fetch("/assets/campus.svg").then((r) => (r.ok ? r.text() : "")).catch(() => "");
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function gl(key, cls = "", label = "") {
+// headings are drawn from Thmanyah outlines; with draw=true they sketch themselves in, right to left
+function gl(key, cls = "", label = "", draw = true) {
   const g = GLYPHS[key];
   if (!g) return `<span class="${cls}">${esc(label)}</span>`;
-  return `<span class="gl ${cls}" role="img" aria-label="${esc(label)}"><svg viewBox="0 0 ${g.w} ${g.h}" aria-hidden="true"><path d="${g.d}" fill="currentColor"/></svg></span>`;
+  return `<span class="gl${draw ? " draw" : ""} ${cls}" role="img" aria-label="${esc(label)}"><svg viewBox="0 0 ${g.w} ${g.h}" aria-hidden="true">` +
+    `<path class="gp" pathLength="1" d="${g.d}" fill="currentColor"/></svg></span>`;
+}
+
+/* ------------------------------------------------------------------ calm motion */
+let io = null;
+function observe(root = document) {
+  const els = [...root.querySelectorAll(".reveal:not(.in)")];
+  if (REDUCED || !("IntersectionObserver" in window)) { els.forEach(revealNow); return; }
+  if (!io) io = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (en.isIntersecting) { io.unobserve(en.target); revealNow(en.target); }
+  }), { threshold: 0.12, rootMargin: "0px 0px -5% 0px" });
+  els.forEach((e) => io.observe(e));
+}
+function revealNow(el) {
+  el.classList.add("in");
+  el.querySelectorAll("[data-count]").forEach(countUp);
+  if (el.id === "mxCard") showMatrix();
+}
+function countUp(el) {
+  const to = +el.dataset.count, dec = +(el.dataset.dec || 0), pre = el.dataset.pre || "";
+  if (REDUCED) { el.textContent = pre + to.toFixed(dec); return; }
+  const t0 = performance.now(), dur = 1500;
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / dur);
+    el.textContent = pre + (to * easeOut(k)).toFixed(dec);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 const STAR = `<svg class="star" viewBox="0 0 40 40" aria-hidden="true"><polygon points="20,3 24.6,14.3 36.8,14.7 27.2,22.3 30.6,34 20,27.2 9.4,34 12.8,22.3 3.2,14.7 15.4,14.3" fill="#D5B779" stroke="#293B36" stroke-width="3" stroke-linejoin="round"/></svg>`;
 const ICON = {
@@ -59,7 +92,7 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 /* ------------------------------------------------------------------ shell */
 function renderTop() {
   top.innerHTML = `
-    <a class="brand" href="#/" aria-label="KFUPMer الرئيسية"><img src="/assets/emblem.svg" alt="">${gl("brand", "wm", "KFUPMer")}</a>
+    <a class="brand" href="#/" aria-label="KFUPMer الرئيسية"><img src="/assets/emblem.svg" alt="">${gl("brand", "wm", "KFUPMer", false)}</a>
     <a class="chip" href="#/method">كيف حسبنا؟</a>
     <button class="chip gold" id="roleBtn" aria-label="غيّر نوع العرض">${role === "exec" ? "تنفيذي" : "طالب"}</button>`;
   $("#roleBtn").onclick = () => askRole(true);
@@ -73,7 +106,7 @@ function askRole(force = false) {
   const m = document.createElement("div");
   m.className = "modal";
   m.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="مين أنت؟">
-      ${gl("who", "", "مين أنت؟")}
+      ${gl("who", "in", "مين أنت؟")}
       <p class="small" style="margin:0">نعرض لك الأرقام نفسها، بس نشرحها بالطريقة اللي تناسبك.</p>
       <div class="who">
         <button data-r="student">${CAP}طالب<span>أبي أعرف وين موزونتي</span></button>
@@ -81,7 +114,9 @@ function askRole(force = false) {
       </div></div>`;
   document.body.appendChild(m);
   m.querySelectorAll("button").forEach((b) => b.onclick = () => {
-    role = b.dataset.r; store.set("role", role); m.remove(); renderTop(); route();
+    role = b.dataset.r; store.set("role", role);
+    m.style.transition = "opacity .35s ease"; m.style.opacity = "0";
+    setTimeout(() => { m.remove(); renderTop(); route(); }, REDUCED ? 0 : 320);
   });
 }
 
@@ -104,14 +139,14 @@ function renderHome() {
   const k = D.kpi;
   const isExec = role === "exec";
   app.innerHTML = `
-    <section class="hero rise">
+    <section class="hero reveal">
       ${gl("hero", "t", "حدود القبول 2027")}
       <p class="lead">توقعات مستقلة لأقل موزونة مقبولة في كل تخصص بالمسار الأساسي في جامعة الملك فهد للبترول والمعادن، مبنية على استبيانات الطلاب ومحاكاة مونت كارلو.</p>
       <div class="badges"><span class="chip flat">غير رسمي</span><span class="chip flat">34 تخصص</span><span class="chip flat green">دفعة 27</span></div>
-      <div class="art" role="img" aria-label="رسم كرتوني لمبانٍ جامعية"></div>
+      <div class="art" id="heroArt"></div>
     </section>
 
-    <section class="card rise" id="scoreCard">
+    <section class="card reveal" id="scoreCard">
       <div class="head">${STAR}${gl("yourscore", "", "موزونتك")}</div>
       <p class="small" style="margin-top:0">${isExec ? "أدخل أي موزونة لترى موقعها من كل تخصص." : "اكتب موزونتك وتتلون التخصصات حسب فرصتك."}</p>
       <div class="score">
@@ -121,18 +156,18 @@ function renderHome() {
       </div>
     </section>
 
-    <section class="kpis rise">
-      <div class="kpi"><b>+${k.meanShift.toFixed(1)}</b><span>متوسط ارتفاع الحدود المتوقع عن دفعة 26</span></div>
-      <div class="kpi"><b>${Math.round(k.test27)}</b><span>متوسط التحصيلي المبكر هالسنة، مقابل ${Math.round(k.test26)} السنة الماضية</span></div>
-      <div class="kpi"><b>±${k.margin}</b><span>هامش الخطأ المعتاد في توقع كل تخصص</span></div>
-      <div class="kpi"><b>${k.maeModel.toFixed(2)}</b><span>خطأ النموذج لما توقع 2026، مقابل ${k.maeNaive.toFixed(2)} للطريقة البسيطة</span></div>
+    <section class="kpis reveal">
+      <div class="kpi"><b data-count="${k.meanShift.toFixed(1)}" data-dec="1" data-pre="+">+${k.meanShift.toFixed(1)}</b><span>متوسط ارتفاع الحدود المتوقع عن دفعة 26</span></div>
+      <div class="kpi"><b data-count="${Math.round(k.test27)}">${Math.round(k.test27)}</b><span>متوسط التحصيلي المبكر هالسنة، مقابل ${Math.round(k.test26)} السنة الماضية</span></div>
+      <div class="kpi"><b data-count="${k.margin}" data-dec="1" data-pre="±">±${k.margin}</b><span>هامش الخطأ المعتاد في توقع كل تخصص</span></div>
+      <div class="kpi"><b data-count="${k.maeModel.toFixed(2)}" data-dec="2">${k.maeModel.toFixed(2)}</b><span>خطأ النموذج لما توقع 2026، مقابل ${k.maeNaive.toFixed(2)} للطريقة البسيطة</span></div>
     </section>
 
-    <section class="card rise">
+    <section class="card reveal">
       <div class="head">${STAR}${gl("pick", "", "اختر تخصصك")}</div>
       <div class="legend" id="lg" hidden><span><i style="background:#DCE8DF"></i>آمن (90% فأكثر)</span><span><i style="background:#EFE2C2"></i>ممكن (50–90%)</span><span><i style="background:#EDEAE2"></i>صعب (أقل من 50%)</span></div>
-      <div class="grid" id="grid">${D.majors.map((m) => `
-        <button class="mj" data-code="${esc(m.code)}" aria-label="${esc(m.name)}">
+      <div class="grid" id="grid">${D.majors.map((m, i) => `
+        <button class="mj" style="--dl:${(i * 0.035).toFixed(3)}s" data-code="${esc(m.code)}" aria-label="${esc(m.name)}">
           <span class="pc"></span>${m.c25 == null ? '<span class="new">جديد</span>' : ""}
           <span class="code${dcode(m).length > 5 ? " long" : ""}">${esc(dcode(m))}</span><span class="nm">${esc(m.short)}</span>
           <span class="fc"><span>توقع 27</span><b class="num">${f2(m.central)}</b></span>
@@ -140,7 +175,7 @@ function renderHome() {
       </div>
     </section>
 
-    <section class="card rise" id="mxCard">
+    <section class="card reveal" id="mxCard">
       <div class="head">${STAR}${gl("matrix", "", "مصفوفة مونت كارلو")}</div>
       <p class="small" style="margin-top:0">كل خانة = فرصة القبول (%) لو كانت الموزونة بالرقم اللي فوقها، من 40,000 محاكاة لكل تخصص. اكتب موزونتك فوق ويطلع لك عمود «أنت». اضغط أي صف يفتح التخصص.</p>
       <div class="controls">
@@ -149,6 +184,7 @@ function renderHome() {
         <div class="ctl"><label>أثر الفترة الثانية <span class="num" id="vP2"></span></label>
           <input type="range" id="p2" min="0" max="1" step="0.05" value="${homeOpts.p2}"><div class="hint">كم ترفع إعادة اختبار الجامعة الحدود (نقطة)</div></div>
       </div>
+      <div class="mprog" id="mprog"><i></i></div>
       <div class="mx-wrap"><div class="mx" id="mx"></div></div>
       <div style="max-width:340px;margin-top:12px"><div class="grad"></div><div class="grad-l"><span>فرصة ضعيفة</span><span>فرصة عالية</span></div></div>
       <p class="small" id="mxNote"></p>
@@ -183,63 +219,84 @@ function renderHome() {
   };
   $("#comp").oninput = rerun; $("#p2").oninput = rerun;
   buildMatrix(!home || home.opts.comp !== homeOpts.comp || home.opts.p2 !== homeOpts.p2);
+  heroSvg.then((svg) => {
+    const el = $("#heroArt");
+    if (!el || !svg) return;
+    el.innerHTML = svg;
+    if (heroDrawn || REDUCED) el.firstElementChild?.classList.add("kc-static");
+    heroDrawn = true;
+  });
 }
 
 async function buildMatrix(recompute) {
-  const note = $("#mxNote");
   if (!$("#mx")) return;
+  const prog = $("#mprog");
   if (recompute || !home) {
     $("#mx").classList.add("busy");
-    note.textContent = "جاري تشغيل المحاكاة…";
-    await computeHome((p) => { if ($("#mxNote")) $("#mxNote").textContent = `جاري تشغيل المحاكاة… ${Math.round(p * 100)}%`; });
+    prog.classList.add("on"); prog.style.setProperty("--p", 0.04);
+    $("#mxNote").textContent = "جاري تشغيل المحاكاة…";
+    await computeHome((p) => { $("#mprog")?.style.setProperty("--p", p); });
   }
   if (!$("#mx")) return; // navigated away meanwhile
+  setTimeout(() => $("#mprog")?.classList.remove("on"), 350);
   $("#mx").classList.remove("busy");
   $("#mxNote").textContent = `${fmtInt(home.runs * D.majors.length)} نتيجة محاكاة (${fmtInt(home.runs)} لكل تخصص).`;
-  layoutMatrix(true);
+  const mx = $("#mx"), compact = ($("#mxCard")?.clientWidth || 400) < 600;
+  if (mx.dataset.ready === "1" && mx.classList.contains("compact") === compact && mx.dataset.you === (score != null ? "1" : "0")) repaintMatrix();
+  else layoutMatrix();
   paintGrid();
 }
 
-function layoutMatrix(animate) {
+function layoutMatrix() {
   const mx = $("#mx");
   if (!mx || !home) return;
-  const compact = ($("#mxCard")?.clientWidth || 400) < 600, you = score != null;
+  const compact = ($("#mxCard")?.clientWidth || 400) < 600, you = score != null, shown = mx.classList.contains("shown");
   SCORES = compact ? SCORES_COMPACT : SCORES_FULL;
   mx.classList.toggle("compact", compact);
   mx.dataset.you = you ? "1" : "0";
   mx.style.gridTemplateColumns = `${compact ? 56 : 64}px repeat(${SCORES.length + (you ? 1 : 0)}, minmax(0, 1fr))`;
+  const dl = (i, j) => `--dl:${(i * 0.026 + j * 0.04).toFixed(3)}s`;
   mx.innerHTML = `<div class="h"></div>` + (you ? `<div class="h you">أنت</div>` : "") +
-    SCORES.map((s) => `<div class="h">${s % 1 ? s.toFixed(1) : s}</div>`).join("") +
-    D.majors.map((m, i) => `<div class="rl" data-code="${esc(m.code)}" title="${esc(m.name)}">${esc(dcode(m))}</div>` +
-      (you ? `<div class="c yc" data-i="${i}"></div>` : "") +
-      SCORES.map((s, j) => `<div class="c" data-i="${i}" data-j="${j}"></div>`).join("")).join("");
+    SCORES.map((s, j) => `<div class="h" style="${dl(0, j)}">${s % 1 ? s.toFixed(1) : s}</div>`).join("") +
+    D.majors.map((m, i) => `<div class="rl" style="${dl(i, 0)}" data-code="${esc(m.code)}" title="${esc(m.name)}">${esc(dcode(m))}</div>` +
+      (you ? `<div class="c yc" style="${dl(i, 0)}" data-i="${i}"></div>` : "") +
+      SCORES.map((s, j) => `<div class="c" style="${dl(i, j + 1)}" data-i="${i}" data-j="${j}"></div>`).join("")).join("");
   mx.querySelectorAll(".rl, .c").forEach((el) => el.onclick = () => {
     const code = el.dataset.code ?? D.majors[+el.dataset.i].code;
     location.hash = "#/m/" + encodeURIComponent(code);
   });
+  repaintMatrix();
+  mx.dataset.ready = "1";
+  if (shown) { mx.classList.remove("shown"); void mx.offsetWidth; }
+  showMatrix();
+}
+function showMatrix() {
+  const mx = $("#mx");
+  if (mx && mx.dataset.ready === "1" && $("#mxCard")?.classList.contains("in")) requestAnimationFrame(() => mx.classList.add("shown"));
+}
+function repaintMatrix() {
+  const mx = $("#mx");
+  if (!mx || !home) return;
   mx.querySelectorAll(".c:not(.yc)").forEach((c) => {
     const i = +c.dataset.i, j = +c.dataset.j;
     paintCell(c, chanceSorted(home.cols[i], SCORES[j]), `${dcode(D.majors[i])} عند ${SCORES[j]}`);
-    if (animate && !REDUCED) setTimeout(() => c.classList.add("on"), i * 18 + j * 10);
-    else c.classList.add("on");
   });
   paintYou(true);
 }
 function paintCell(c, p, label) {
-  c.style.background = colorFor(p);
+  c.style.backgroundColor = colorFor(p);
   c.style.color = p >= 0.5 ? "#F3F0E7" : "#293B36";
   c.textContent = pctTxt(p);
   c.title = `${label}: فرصة ${pctTxt(p)}%`;
 }
 function paintYou(fromLayout) {
   const mx = $("#mx");
-  if (!mx || !home) return;
-  if (!fromLayout && mx.dataset.you !== (score != null ? "1" : "0")) { layoutMatrix(false); return; }
+  if (!mx || !home || mx.dataset.ready !== "1" && !fromLayout) return;
+  if (!fromLayout && mx.dataset.you !== (score != null ? "1" : "0")) { layoutMatrix(); return; }
   if (score == null) return;
   mx.querySelectorAll(".c.yc").forEach((c) => {
     const i = +c.dataset.i;
     paintCell(c, chanceSorted(home.cols[i], score), `${dcode(D.majors[i])} بموزونتك ${score.toFixed(2)}`);
-    c.classList.add("on");
   });
 }
 
@@ -269,15 +326,15 @@ function yearsChart(m, width) {
   let grid = "";
   for (let v = Math.ceil(lo); v <= Math.floor(hi); v++) grid += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E6DCC6" stroke-width="1.5"/><text x="${L - 10}" y="${Y(v) + 4}" font-size="11" fill="#8A9993" text-anchor="end">${v}</text>`;
   const line = pts.map((p, i) => `${i ? "L" : "M"}${X(p.x)} ${Y(p.y)}`).join(" ");
-  const x27 = X(2), y27 = Y(m.central), len = Math.hypot(X(0) - X(1), 200);
+  const x27 = X(2), y27 = Y(m.central);
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="موزونات السنوات">
     ${grid}
-    <rect x="${x27 - 14}" y="${Y(m.upper)}" width="28" height="${Y(m.lower) - Y(m.upper)}" rx="12" fill="#EFE2C2" stroke="#293B36" stroke-width="2.5" class="yfade" style="animation-delay:.7s"/>
-    <path d="${line}" fill="none" stroke="#7D9B8B" stroke-width="4" stroke-linecap="round" class="ydraw" style="--len:${len}"/>
-    <path d="M${X(1)} ${Y(m.c26)} L${x27} ${y27}" fill="none" stroke="#123C32" stroke-width="4" stroke-dasharray="8 8" stroke-linecap="round" class="yfade" style="animation-delay:.9s"/>
-    ${pts.map((p) => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="8" fill="#7D9B8B" stroke="#293B36" stroke-width="3"/><text x="${X(p.x)}" y="${Y(p.y) - 15}" font-size="15" font-weight="700" fill="#293B36" text-anchor="middle">${f2(p.y)}</text>`).join("")}
-    <circle cx="${x27}" cy="${y27}" r="10" fill="#123C32" stroke="#293B36" stroke-width="3" class="yfade" style="animation-delay:1.1s"/>
-    <text x="${x27}" y="${Y(m.upper) - 10}" font-size="16" font-weight="700" fill="#123C32" text-anchor="middle" class="yfade" style="animation-delay:1.1s">${f2(m.central)}</text>
+    <rect x="${x27 - 14}" y="${Y(m.upper)}" width="28" height="${Y(m.lower) - Y(m.upper)}" rx="12" fill="#EFE2C2" stroke="#293B36" stroke-width="2.5" class="ygrow" style="--dl:1.45s"/>
+    <path d="${line}" pathLength="1" fill="none" stroke="#7D9B8B" stroke-width="4" stroke-linecap="round" class="ydraw"/>
+    <path d="M${X(1)} ${Y(m.c26)} L${x27} ${y27}" fill="none" stroke="#123C32" stroke-width="4" stroke-dasharray="8 8" stroke-linecap="round" class="yfade" style="--dl:1.7s"/>
+    ${pts.map((p, k) => `<g class="yfade" style="--dl:${(0.25 + (pts.length === 1 ? 0.6 : k * 1.2)).toFixed(2)}s"><circle cx="${X(p.x)}" cy="${Y(p.y)}" r="8" fill="#7D9B8B" stroke="#293B36" stroke-width="3"/><text x="${X(p.x)}" y="${Y(p.y) - 15}" font-size="15" font-weight="700" fill="#293B36" text-anchor="middle">${f2(p.y)}</text></g>`).join("")}
+    <g class="yfade" style="--dl:2.1s"><circle cx="${x27}" cy="${y27}" r="10" fill="#123C32" stroke="#293B36" stroke-width="3"/>
+    <text x="${x27}" y="${Y(m.upper) - 10}" font-size="16" font-weight="700" fill="#123C32" text-anchor="middle">${f2(m.central)}</text></g>
     ${[["دفعة 25", 0], ["دفعة 26", 1], ["دفعة 27 (توقع)", 2]].map(([l, i]) => `<text x="${X(i)}" y="${H - 12}" font-size="13" fill="#293B36" text-anchor="middle" font-weight="${i === 2 ? 700 : 500}">${l}</text>`).join("")}
   </svg>`;
 }
@@ -343,10 +400,9 @@ function renderMajor(code) {
   ].join("");
   const myScore = score ?? +ceil4(m.central);
   cur = { m, i };
-  lastLab = null;
   app.innerHTML = `
     <a class="chip back" href="#/">→ كل التخصصات</a>
-    <section class="card rise">
+    <section class="card reveal">
       <div class="mhead"><div class="codebadge">${esc(dcode(m))}</div><div>${gl("m_" + m.code, "", m.name)}
         ${m.code === "BIOE Pre-Med" ? '<div class="small">الهندسة الحيوية — مسار ما قبل الطب</div>' : ""}</div></div>
       <div class="tags">${tags}</div>
@@ -357,19 +413,19 @@ function renderMajor(code) {
       </div>
     </section>
 
-    <section class="card rise">
+    <section class="card reveal">
       <div class="head">${STAR}${gl("years", "", "موزونات السنوات")}</div>
       <div class="chart" id="yc"></div>
       <p class="small">الأرقام أقل موزونة بلّغ عنها طالب مقبول في استبيانات الطلاب. الشريط الذهبي هو النطاق المتوقع لدفعة 27.</p>
     </section>
 
-    <section class="card rise">
+    <section class="card reveal">
       <div class="head">${STAR}${gl("exec", "", "التحليل التنفيذي")}
         <div class="role-sw" role="group" aria-label="نوع العرض"><button data-r="student" class="${role !== "exec" ? "on" : ""}">طالب</button><button data-r="exec" class="${role === "exec" ? "on" : ""}">تنفيذي</button></div></div>
       <div class="para" id="para">${analysis(m, base)}</div>
     </section>
 
-    <section class="card rise" id="lab">
+    <section class="card reveal" id="lab">
       <div class="head">${STAR}${gl("lab", "", "مختبر الاحتمالات")}</div>
       <p class="small" style="margin-top:0">اكتب الموزونة، غيّر الظروف، وشغّل 100,000 محاكاة. كل محاكاة تسحب عشوائياً: عينة جديدة من البيانات، والمنافسة، وأثر الفترة الثانية، وإعادة القدرات، وانحياز الاستبيانات، وخطأ النموذج.</p>
       <div class="score" style="margin-bottom:14px">
@@ -390,8 +446,8 @@ function renderMajor(code) {
       </div>
       <label class="toggle"><input type="checkbox" id="lFull"> الاستبيانات تمثل كل المتقدمين (أشد)</label>
       <div style="margin-top:14px"><button class="btn" id="run">شغّل 100,000 محاكاة</button></div>
-      <div class="stage" id="stage" aria-hidden="true"><canvas id="rain"></canvas><div class="dots" id="dots">${'<div class="dot"></div>'.repeat(500)}</div>
-        <div class="hint"><span>كل نقطة = 200 محاكاة<br>شغّل المختبر وشوف كم نقطة تصير ذهبية</span></div></div>
+      <div class="stage" id="stage" aria-hidden="true"><div class="prog"><i id="progBar"></i></div><div class="dots" id="dots">${'<div class="dot"></div>'.repeat(500)}</div>
+        <div class="hint"><span>كل نقطة = 200 محاكاة<br>شغّل المختبر وشوف كم نقطة تصير ذهبية</span></div><div class="count" id="simCount"></div></div>
       <div id="out"></div>
     </section>
     ${footer()}`;
@@ -428,102 +484,92 @@ function renderMajor(code) {
 }
 
 async function runLab(i, myScore, opts) {
-  const btn = $("#run"), out = $("#out"), dots = [...document.querySelectorAll("#dots .dot")], cv = $("#rain");
+  const btn = $("#run"), out = $("#out"), stage = $("#stage"), dotsEl = $("#dots"), dots = [...dotsEl.children];
   if (isNaN(myScore)) { out.innerHTML = `<p class="small">اكتب موزونة صحيحة.</p>`; return; }
+  const m = D.majors[i], N = 100000, chunks = 10, per = N / chunks, all = new Float32Array(N);
   btn.disabled = true; btn.textContent = "جاري التشغيل…";
-  dots.forEach((d) => d.className = "dot");
-  out.innerHTML = "";
-  $("#stage").classList.add("ran");
-  const N = 100000, chunks = 10, per = N / chunks;
-  const all = new Float32Array(N);
-  // matrix-rain of simulated cutoffs
-  const ctx = cv.getContext("2d"), dpr = Math.min(2, window.devicePixelRatio || 1);
-  const resize = () => { cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; };
-  resize();
-  const colsN = Math.max(8, Math.floor(cv.clientWidth / 46)), drops = Array.from({ length: colsN }, () => Math.random() * -20);
-  let feed = [87.42], running = true;
-  const draw = () => {
-    ctx.fillStyle = "rgba(18,60,50,0.22)"; ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.font = `${13 * dpr}px "IBM Plex Sans Arabic", monospace`;
-    drops.forEach((y, c) => {
-      const v = feed[(Math.random() * feed.length) | 0];
-      ctx.fillStyle = v <= myScore ? "#D5B779" : "#C9D6CE";
-      ctx.fillText(v.toFixed(2), c * 46 * dpr + 4 * dpr, y * 18 * dpr);
-      drops[c] = y * 18 * dpr > cv.height && Math.random() > 0.9 ? 0 : y + 1;
-    });
-    if (running) requestAnimationFrame(draw);
-  };
-  if (!REDUCED) draw();
+  // reset the dot field and let a soft wave run across it while we compute
+  const cols = getComputedStyle(dotsEl).gridTemplateColumns.split(" ").filter(Boolean).length || 25;
+  dots.forEach((d, k) => { d.className = "dot"; d.style.setProperty("--c", k % cols); d.style.setProperty("--wd", "0s"); });
+  stage.classList.add("ran", "running");
+  const bar = $("#progBar"), counter = $("#simCount");
+  bar.style.transition = "none"; bar.style.setProperty("--p", 0); void bar.offsetWidth; bar.style.transition = "";
+
+  // first chunk fixes the histogram range; later chunks only add to it
+  const first = column(simulate(D, { runs: per, idx: [i], seed: 5000, ...opts }), 0);
+  all.set(first, 0);
+  const s1 = Float32Array.from(first).sort();
+  const lo = Math.floor((quantile(s1, 0.002) - 0.25) * 4) / 4, hi = Math.ceil((quantile(s1, 0.998) + 0.25) * 4) / 4;
+  const step = 0.125, nb = Math.max(8, Math.round((hi - lo) / step)), counts = new Array(nb).fill(0);
+  const pos = (v) => `${(((v - lo) / (hi - lo)) * 100).toFixed(3)}%`;
+  let ticks = "";
+  for (let v = Math.ceil(lo); v <= hi; v++) ticks += `<span style="right:${pos(v)}">${v}</span>`;
+  const xs = Math.min(Math.max(myScore, lo), hi), flip = (xs - lo) / (hi - lo) > 0.72;
+  out.innerHTML = `
+    <div class="res wait"><div class="pct"><span id="pctN">…</span><small>%</small></div>
+      <div><b>فرصة القبول بموزونة <span class="num">${myScore.toFixed(2)}</span></b><div class="small" id="resTxt">النسبة تتحدث مع كل دفعة محاكاة لين تستقر.</div></div></div>
+    <div class="qs wait" id="qs"><div><b>…</b><span>أقل الحدود المحتملة (5%)</span></div><div><b>…</b><span>الحد الأرجح (الوسيط)</span></div><div><b>…</b><span>الموزونة الآمنة (95%)</span></div></div>
+    <div class="hbox" id="hbox">
+      <div class="hbars" id="hbars">${Array.from({ length: nb }, (_, b) => `<i class="${lo + (b + 0.5) * step <= myScore ? "le" : ""}" style="--wd:${(b * 0.02).toFixed(2)}s"></i>`).join("")}</div>
+      <div class="hline${flip ? " flip" : ""}" style="right:${pos(xs)}"><span>موزونتك ${myScore.toFixed(2)}</span></div>
+      <div class="hticks">${ticks}</div>
+    </div>
+    <div class="small">توزيع حد التخصص في المحاكاة، يتكوّن قدامك وهي تشتغل. الأخضر الداكن = حدود أقل من موزونتك أو تساويها.</div>
+    <p class="small">كل نقطة فوق = 200 محاكاة: الذهبية انقبلت فيها بهذي الموزونة، والفاتحة ما انقبلت. النسب داخل افتراضات المحاكاة، وما هي ضمان.</p>`;
+  const bars = [...$("#hbars").children];
+  let le = 0, seen = 0;
+  const pctEl = $("#pctN");
+  const addCounts = (v) => { for (const x of v) { const b = Math.floor((x - lo) / step); if (b >= 0 && b < nb) counts[b]++; if (x <= myScore) le++; } seen += v.length; };
+  const paintBars = () => { const mx = Math.max(1, ...counts); bars.forEach((el, b) => el.style.setProperty("--h", (counts[b] / mx).toFixed(4))); };
+  addCounts(first);
   for (let c = 0; c < chunks; c++) {
-    const s = simulate(D, { runs: per, idx: [i], seed: 5000 + c, ...opts });
-    const v = column(s, 0);
-    all.set(v, c * per);
-    feed = Array.from(v.subarray(0, 200));
+    if (c > 0) {
+      const v = column(simulate(D, { runs: per, idx: [i], seed: 5000 + c, ...opts }), 0);
+      all.set(v, c * per); addCounts(v);
+    }
+    paintBars();
+    pctEl.textContent = (le / seen * 100).toFixed(1);
+    bar.style.setProperty("--p", (c + 1) / chunks);
+    counter.textContent = `${fmtInt((c + 1) * per)} / ${fmtInt(N)}`;
     btn.textContent = `جاري التشغيل… ${fmtInt((c + 1) * per)}`;
-    await new Promise((r) => setTimeout(r, REDUCED ? 0 : 110));
+    await wait(REDUCED ? 0 : 150);
+    if (!document.body.contains(btn)) return; // left the page
   }
   const sorted = all.slice().sort();
-  const p = chanceSorted(sorted, myScore);
-  running = false;
-  setTimeout(() => ctx.clearRect(0, 0, cv.width, cv.height), REDUCED ? 0 : 600);
-  // dot matrix: 500 dots, gold = admitted
-  const nIn = Math.round(p * dots.length), order = dots.map((_, k) => k);
-  for (let k = order.length - 1; k > 0; k--) { const r = (Math.random() * (k + 1)) | 0; [order[k], order[r]] = [order[r], order[k]]; }
-  order.forEach((k, r) => setTimeout(() => dots[k].classList.add(k < nIn ? "in" : "out"), REDUCED ? 0 : 600 + r * 2.4));
-  const q = (x) => quantile(sorted, x);
-  const m = D.majors[i];
-  out.innerHTML = `
-    <div class="res"><div class="pct"><span id="pctN">0</span><small>%</small></div>
-      <div><b>فرصة القبول بموزونة <span class="num">${myScore.toFixed(2)}</span></b><div class="small">في ${fmtInt(N)} محاكاة، كانت الموزونة أعلى من حد ${esc(m.short)} أو تساويه في <span class="num">${fmtInt(p * N)}</span> منها.</div></div></div>
-    <div class="qs">
-      <div><b>${f2(q(0.05))}</b><span>أقل الحدود المحتملة (5%)</span></div>
+  const p = chanceSorted(sorted, myScore), q = (x) => quantile(sorted, x);
+  stage.classList.remove("running");
+  // fill the dots in one calm diagonal wave: gold first (admitted), then the rest
+  const nIn = Math.round(p * dots.length);
+  dots.forEach((d, k) => {
+    const r = Math.floor(k / cols), cc = k % cols;
+    d.style.setProperty("--wd", `${((r + cc) * (cols > 30 ? 0.012 : 0.022)).toFixed(3)}s`);
+  });
+  requestAnimationFrame(() => dots.forEach((d, k) => d.classList.add(k < nIn ? "in" : "out")));
+  $("#hbox").classList.add("final");
+  $("#resTxt").innerHTML = `في ${fmtInt(N)} محاكاة، كانت الموزونة أعلى من حد ${esc(m.short)} أو تساويه في <span class="num">${fmtInt(p * N)}</span> منها.`;
+  $("#qs").innerHTML = `<div><b>${f2(q(0.05))}</b><span>أقل الحدود المحتملة (5%)</span></div>
       <div><b>${f2(q(0.5))}</b><span>الحد الأرجح (الوسيط)</span></div>
-      <div><b>${f2(q(0.95))}</b><span>الموزونة الآمنة (95%)</span></div>
-    </div>
-    <div class="hist" id="hist"></div>
-    <div class="small">توزيع حد التخصص في المحاكاة. الأخضر الداكن = حدود أقل من موزونتك أو تساويها.</div>
-    <p class="small">كل نقطة فوق = 200 محاكاة: الذهبية انقبلت فيها بهذي الموزونة، والفاتحة ما انقبلت. النسب داخل افتراضات المحاكاة، وما هي ضمان.</p>`;
-  lastLab = { sorted, myScore };
-  drawHist();
-  const target = Math.round(p * 1000) / 10, el = $("#pctN"), t0 = performance.now();
+      <div><b>${f2(q(0.95))}</b><span>الموزونة الآمنة (95%)</span></div>`;
+  await wait(REDUCED ? 0 : 250);
+  out.querySelectorAll(".wait").forEach((e) => e.classList.remove("wait"));
+  // settle from the last live estimate to the final figure
+  const target = Math.round(p * 1000) / 10, el = pctEl, from = le / seen * 100, t0 = performance.now();
+  const fmt = (v) => (target >= 99.5 && v === target ? "99+" : v.toFixed(target >= 10 ? 0 : 1));
   const tick = (t) => {
-    const k = Math.min(1, (t - t0) / (REDUCED ? 1 : 1400));
-    el.textContent = (target * (1 - Math.pow(1 - k, 3))).toFixed(target >= 10 ? 0 : 1);
-    if (k < 1) requestAnimationFrame(tick); else el.textContent = target >= 99.5 ? "99+" : target.toFixed(target >= 10 ? 0 : 1);
+    const k = Math.min(1, (t - t0) / (REDUCED ? 1 : 900));
+    el.textContent = fmt(k < 1 ? from + (target - from) * easeOut(k) : target);
+    if (k < 1) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
-  btn.disabled = false; btn.textContent = "شغّل 100,000 محاكاة";
+  btn.disabled = false; btn.textContent = "شغّل 100,000 محاكاة مرة ثانية";
 }
-
-function hist(sorted, myScore, width) {
-  const W = Math.max(300, Math.min(1100, Math.round(width || 360))), H = W < 480 ? 170 : 200;
-  const lo = Math.floor(quantile(sorted, 0.002) * 4) / 4, hi = Math.ceil(quantile(sorted, 0.998) * 4) / 4;
-  const step = 0.125, nb = Math.max(1, Math.round((hi - lo) / step)), counts = new Array(nb).fill(0);
-  for (const v of sorted) { const b = Math.floor((v - lo) / step); if (b >= 0 && b < nb) counts[b]++; }
-  const L = 10, Rr = 10, T = 22, B = 30, mx = Math.max(...counts);
-  const X = (v) => W - Rr - (v - lo) / (hi - lo) * (W - L - Rr); // RTL: higher cutoffs to the left
-  const bw = (W - L - Rr) / nb, gap = bw > 6 ? 1.5 : 0.5;
-  let bars = "";
-  counts.forEach((c, b) => {
-    const v0 = lo + b * step, h = c / mx * (H - T - B), x = X(v0 + step);
-    bars += `<rect x="${x + gap / 2}" y="${H - B - h}" width="${Math.max(1, bw - gap)}" height="${h}" rx="${bw > 6 ? 3 : 1}" fill="${v0 + step / 2 <= myScore ? "#123C32" : "#C9D6CE"}"/>`;
-  });
-  let ticks = "";
-  for (let v = Math.ceil(lo); v <= hi; v++) ticks += `<text x="${X(v)}" y="${H - 10}" font-size="12" fill="#5E6E68" text-anchor="middle">${v}</text>`;
-  const xs = Math.max(L + 2, Math.min(W - Rr - 2, X(myScore))), leftRoom = xs - L > 80;
-  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="توزيع الحدود في المحاكاة">${bars}
-    <line x1="${L}" x2="${W - Rr}" y1="${H - B}" y2="${H - B}" stroke="#293B36" stroke-width="2"/>${ticks}
-    <line x1="${xs}" x2="${xs}" y1="${T - 8}" y2="${H - B + 4}" stroke="#D5B779" stroke-width="4" stroke-linecap="round"/>
-    <text x="${xs + (leftRoom ? -8 : 8)}" y="${T - 2}" font-size="13" font-weight="700" fill="#293B36" text-anchor="${leftRoom ? "end" : "start"}">موزونتك ${myScore.toFixed(2)}</text></svg>`;
-}
-function drawHist() { const el = $("#hist"); if (el && lastLab) el.innerHTML = hist(lastLab.sorted, lastLab.myScore, el.clientWidth); }
 
 /* ------------------------------------------------------------------ method */
 function renderMethod() {
   const k = D.kpi;
   app.innerHTML = `
     <a class="chip back" href="#/">→ الرئيسية</a>
-    <section class="card method rise">
+    <section class="card method reveal">
       <div class="head">${STAR}${gl("method", "", "كيف حسبنا؟")}</div>
       <h3>البيانات</h3>
       <p>حدود دفعتي 25 و26 هي أقل موزونة بلّغ عنها طالب مقبول في استبيانات الطلاب. وتوزيع موزونات المتقدمين من استبيانات 2026 و2027، وبيانات 2027 من الفترة الأولى فقط.</p>
@@ -547,6 +593,8 @@ function route() {
   if (h.startsWith("#/m/")) renderMajor(h.slice(4));
   else if (h.startsWith("#/method")) renderMethod();
   else renderHome();
+  app.classList.remove("enter"); void app.offsetWidth; app.classList.add("enter");
+  observe(app);
 }
 
 (async function start() {
@@ -558,8 +606,8 @@ function route() {
   window.addEventListener("resize", () => {
     clearTimeout(rz);
     rz = setTimeout(() => {
-      if ($("#mx") && home) { const compact = $("#mxCard").clientWidth < 600; if ((SCORES === SCORES_COMPACT) !== compact) layoutMatrix(false); }
-      drawYears(); drawHist();
+      if ($("#mx") && home) { const compact = $("#mxCard").clientWidth < 600; if ((SCORES === SCORES_COMPACT) !== compact) layoutMatrix(); }
+      drawYears();
     }, 200);
   });
   askRole();
