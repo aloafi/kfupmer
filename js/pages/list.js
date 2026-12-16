@@ -32,6 +32,7 @@ const norm = (t) => String(t).toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[
 const chance = (code, s) => (S.home && s != null ? chanceSorted(S.home.cols[idxOf(code)], s) : null);
 const pct = (p) => (p >= 0.995 ? "99+%" : p < 0.005 ? "<1%" : Math.round(p * 100) + "%");
 const iso = (t) => `\u2066${t}\u2069`;
+const buzz = (pattern) => { try { navigator.vibrate?.(pattern); } catch { /* no haptics here */ } };
 const countTxt = (n) => (n === 1 ? "تخصص واحد" : n === 2 ? "تخصصين" : `${n} تخصصات`);
 
 export function renderList(app, hash) {
@@ -249,6 +250,7 @@ function add(code, srcRow) {
   if (S.list.length >= MAX) { const a = $("#pkMax"); a.hidden = false; a.classList.remove("shake"); void a.offsetWidth; a.classList.add("shake"); return; }
   if (srcRow && !REDUCED) flyTo(srcRow, code);
   pendingPop = code;
+  buzz(8);
   setList([...S.list, code]);
 }
 function remove(code) {
@@ -420,7 +422,7 @@ function endDrag(cancel) {
     ghost.remove();
     if (kind === "pick") { row.classList.remove("dragsrc"); if (placed) ph.replaceWith(row); else ph.remove(); }
     else ph.remove();
-    if (order && order.join() !== S.list.join()) { if (kind === "avail") pendingPop = code; setList(order.slice(0, MAX)); }
+    if (order && order.join() !== S.list.join()) { if (kind === "avail") pendingPop = code; buzz(10); setList(order.slice(0, MAX)); }
     else if (ol) paintPicks(false);
   };
   if (!ol || REDUCED) { finish(); return; }
@@ -608,6 +610,9 @@ async function runSort(again = false) {
   if (!mc) return;
   poured = true; pouring = false;
   afterPour(true);
+  buzz([14, 60, 18]);
+  const o2 = outcome(wif ?? score());
+  if (o2 && !o2.weak) mc?.burst(laneOfPref(o2, lanesOf(o2), o2.best));
   // the list or score may have changed while dots were falling
   paintResult();
 }
@@ -667,9 +672,11 @@ function drawOffer(o, anim) {
         <div class="opt wait"><i>${I.clock}</i><div><b>لا أوافق</b><p>تنتظر رغبة أعلى بس. مخاطرة.</p></div></div>
         <div class="opt no"><i>${ICON.x}</i><div><b>لا أريد الالتحاق</b><p>ينسحب طلبك نهائياً.</p></div></div>
       </details>
+      <div class="of-acts"><button type="button" class="chip" id="ofShot">${I.camera}<span>صوّر نتيجتك</span></button></div>
       <p class="of-note">محاكاة غير رسمية، مو نتيجة القبول.</p>
     </div>`;
   smoothDetails(box);
+  $("#ofShot", box).onclick = () => snapshot($("#ofShot", box));
   $$("[data-add]", box).forEach((b) => b.onclick = () => { const c = b.dataset.add; add(c, null); toast(`انضاف ${esc(byCode(c).short)} لآخر قائمتك`); });
   if (play) {
     const p1 = $("#ofP"), p2 = $("#ofA");
@@ -679,18 +686,19 @@ function drawOffer(o, anim) {
   }
 }
 /* ------------------------------------------------------------------ picture of the list */
-async function snapshot() {
+async function snapshot(trigger) {
   const list = codes();
   if (!list.length) return toast("أضف رغباتك أول");
-  const btn = $("#aShot");
-  btn.disabled = true;
+  const btn = trigger || $("#aShot");
+  if (btn) btn.disabled = true;
   try {
     const FONT = '"IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif';
     try { await Promise.all([document.fonts.load(`700 30px ${FONT}`), document.fonts.load(`400 30px ${FONT}`)]); } catch { /* falls back to a system font */ }
     const s = score();
     const r = s != null && S.home?.joint ? outcome(s) : null;
     const W = 1080, PAD = 64, ROW = 66, n = list.length;
-    const top = 250, resH = r ? 210 : 0, H = top + n * ROW + resH + 190;
+    const Ls = r ? lanesOf(r) : null, resH = r ? 150 + Ls.probs.length * 46 : 0;
+    const top = 250, H = top + n * ROW + resH + 190;
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     const x = c.getContext("2d");
@@ -742,18 +750,35 @@ async function snapshot() {
       y += ROW;
     });
     if (r) {
-      y += 6;
-      rr(x, PAD, y, W - 2 * PAD, resH - 30, 20); x.fillStyle = "#F7F5EE"; x.fill(); x.lineWidth = 3; x.strokeStyle = "#293B36"; x.stroke();
-      const bm = byCode(r.list[r.best]);
-      rtl(); x.fillStyle = "#123C32"; x.font = `700 28px ${FONT}`;
-      x.fillText(r.weak ? "النتيجة المتوقعة: ما ظهر قبول في أغلب السيناريوهات" : `النتيجة المتوقعة: ${bm.short} (رغبة ${iso(r.best + 1)}) بنسبة ${iso(pct(r.p[r.best]))}`, R - 14, y + 52);
-      x.fillStyle = "#55625C"; x.font = `400 23px ${FONT}`;
-      x.fillText(`تنقبل في وحدة من رغباتك: ${iso(pct(r.atLeast))} · ولا وحدة: ${iso(pct(r.p[r.list.length]))}`, R - 14, y + 94);
-      const bx = PAD + 24, bw = W - 2 * PAD - 48, by = y + 120, bh = 30;
-      x.save(); rr(x, bx, by, bw, bh, 15); x.clip();
-      let cx = bx + bw;
-      r.p.forEach((v, k) => { const w = v * bw; if (w < 0.5) return; x.fillStyle = k === r.list.length ? "#E0DBD0" : SEG[k % SEG.length]; x.fillRect(cx - w, by, w, bh); cx -= w; });
-      x.restore(); rr(x, bx, by, bw, bh, 15); x.lineWidth = 2.5; x.strokeStyle = "#293B36"; x.stroke();
+      // the admission machine, as on the page: every dot is a simulated season
+      const L = Ls, nl = L.probs.length, ph = resH - 26, py = y + 10, bm = byCode(r.list[r.best]);
+      rr(x, PAD + 8, py + 8, W - 2 * PAD, ph, 26); x.fillStyle = "#293B36"; x.fill();
+      rr(x, PAD, py, W - 2 * PAD, ph, 26); x.fillStyle = "#123C32"; x.fill(); x.lineWidth = 4; x.strokeStyle = "#293B36"; x.stroke();
+      // Arabic label right-aligned, then the number drawn left-to-right beside it (canvas ignores bidi isolates)
+      const pair = (label, value, yy, font, col) => {
+        rtl(); x.font = font; x.fillStyle = col; x.fillText(label, R - 20, yy);
+        if (value) { const w = x.measureText(label).width; ltr("right"); x.fillText(value, R - 20 - w - 10, yy); }
+      };
+      if (r.weak) pair("ما طلع قبول في أغلب السيناريوهات", "", py + 54, `700 31px ${FONT}`, "#F3F0E7");
+      else pair(`الأرجح: ${bm.short} · رغبة ${r.best + 1} ·`, pct(r.p[r.best]), py + 54, `700 31px ${FONT}`, "#F3F0E7");
+      pair("كل نقطة = نسخة منك · تنقبل في وحدة من رغباتك:", pct(r.atLeast), py + 92, `400 21px ${FONT}`, "rgba(243,240,231,.72)");
+      const dots = allocDots(L.probs), bl = r.weak ? -1 : laneOfPref(r, L, r.best);
+      const ly0 = py + 116, lh = 46, trayR = R - 190, trayL = PAD + 96, rows = 4, pitch = Math.min(9, (trayR - trayL) / 50), dr = pitch * 0.36;
+      for (let k = 0; k < nl; k++) {
+        const cy = ly0 + k * lh + lh / 2, none = k === nl - 1, grp = L.grouped && k === L.head, best = k === bl;
+        if (best) { rr(x, PAD + 14, cy - lh / 2 + 3, W - 2 * PAD - 28, lh - 6, 12); x.fillStyle = "rgba(213,183,121,.18)"; x.fill(); x.lineWidth = 2; x.strokeStyle = "rgba(213,183,121,.8)"; x.stroke(); }
+        x.beginPath(); x.arc(R - 34, cy, 15, 0, Math.PI * 2); x.fillStyle = best ? "#D5B779" : "rgba(243,240,231,.15)"; x.fill();
+        ltr("center"); x.fillStyle = best ? "#293B36" : "#F3F0E7"; x.font = `700 17px ${FONT}`; x.fillText(none ? "×" : grp ? "+" : String(k + 1), R - 34, cy + 6);
+        const label = none ? "بدون قبول" : grp ? `${L.head + 1}–${r.K}` : dcode(byCode(r.list[k]));
+        if (none || grp) rtl(); else ltr("right");
+        x.fillStyle = "#F3F0E7"; x.font = `700 20px ${FONT}`; x.fillText(label, R - 60, cy + 7);
+        rr(x, trayL, cy - 19, trayR - trayL, 38, 9); x.fillStyle = "rgba(243,240,231,.06)"; x.fill();
+        x.fillStyle = none ? "#9DB1A6" : best ? "#FFE4A3" : "#D6B877";
+        const y0 = cy - (rows * pitch) / 2;
+        for (let d = 0; d < dots[k]; d++) { x.beginPath(); x.arc(trayR - (Math.floor(d / rows) + 0.5) * pitch, y0 + ((d % rows) + 0.5) * pitch, dr, 0, Math.PI * 2); x.fill(); }
+        const v = L.probs[k];
+        ltr("left"); x.fillStyle = best ? "#FFE4A3" : "rgba(243,240,231,.85)"; x.font = `700 21px ${FONT}`; x.fillText(v < 0.0005 ? "0%" : pct(v), PAD + 22, cy + 7);
+      }
     }
     rtl(); x.fillStyle = "#6E7B74"; x.font = `400 20px ${FONT}`;
     x.fillText("موقع مستقل وغير رسمي، ولا يمثل جامعة الملك فهد للبترول والمعادن. النسب تقديرية وليست ضمان قبول.", R, H - 118);
@@ -776,8 +801,14 @@ async function snapshot() {
   } catch {
     toast("ما قدرنا نجهز الصورة، جرّب مرة ثانية");
   } finally {
-    btn.disabled = false;
+    if (btn) btn.disabled = false;
   }
+}
+function allocDots(ps) {
+  const raw = ps.map((p) => p * DOTS), out = raw.map(Math.floor);
+  let left = DOTS - out.reduce((a, b) => a + b, 0);
+  raw.map((v, k) => ({ k, f: v - Math.floor(v) })).sort((a, b) => b.f - a.f).forEach(({ k }) => { if (left > 0) { out[k]++; left--; } });
+  return out;
 }
 function rr(x, X, Y, w, h, r) {
   x.beginPath();

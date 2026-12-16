@@ -128,6 +128,8 @@ document.addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }
 /* ------------------------------------------------------------------ boot */
 // the loading screen (inline in index.html) fills the tower as the data arrive and the shared run progresses
 const boot = window.__boot;
+// the main stylesheet arrives without blocking the first paint; make sure it is on even if the loader script could not run
+{ const mcss = document.getElementById("mcss"); if (mcss && mcss.media !== "all") mcss.media = "all"; }
 (async function start() {
   try {
     const r = await fetch("/data/data.json");
@@ -151,6 +153,8 @@ const boot = window.__boot;
   boot?.set(0.2);
   warm.then(() => boot?.done(), () => boot?.done());
   startCountdown();
+  // offline copy, registered once the page is up so it never competes with the first load
+  if ("serviceWorker" in navigator) warm.finally(() => setTimeout(() => navigator.serviceWorker.register("/sw.js").catch(() => {}), 1500));
   window.addEventListener("hashchange", () => route());
   bus.on("score", updateChips);
   bus.on("list", updateChips);

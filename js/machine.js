@@ -11,7 +11,7 @@ export function createMachine(root, { onCount } = {}) {
   const cv = root.querySelector(".mc-cv"), ctx = cv.getContext("2d");
   const parts = Array.from({ length: DOTS }, (_, i) => ({ i, lane: -1, slot: -1, x: 0, y: 0, vy: 0, st: 0, t0: 0, dur: 0, fx: 0, fy: 0, cx: 0, cy: 0, tx: 0, ty: 0, pop: -1e9, rel: 0, ph: Math.random() * 6.28 }));
   let W = 0, H = 0, dpr = 1, geo = null, raf = 0, last = 0, best = -1, alive = true;
-  let counts = [], next = [], got = [], settleCb = null;
+  let counts = [], next = [], got = [], settleCb = null, sparks = [];
 
   /* ---------------------------------------------------------------- geometry, read from the lane rows */
   function layout() {
@@ -148,6 +148,11 @@ export function createMachine(root, { onCount } = {}) {
       }
       if (now - p.pop < 240) moving = true;
     }
+    if (sparks.length) {
+      sparks = sparks.filter((q) => now - q.t0 < q.life);
+      for (const q of sparks) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.93; q.vy = q.vy * 0.93 + 30 * dt; }
+      if (sparks.length) moving = true;
+    }
     draw(now);
     if (moving) raf = requestAnimationFrame(step);
     else if (settleCb) { const cb = settleCb; settleCb = null; cb(); }
@@ -182,6 +187,14 @@ export function createMachine(root, { onCount } = {}) {
       ctx.fillStyle = col;
       ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 6.2832); ctx.fill();
     }
+    for (const q of sparks) {
+      const a = Math.max(0, 1 - (now - q.t0) / q.life), s = q.r * (0.6 + a * 0.8);
+      ctx.fillStyle = `rgba(255,231,168,${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(q.x, q.y - s * 2); ctx.quadraticCurveTo(q.x, q.y, q.x + s * 2, q.y); ctx.quadraticCurveTo(q.x, q.y, q.x, q.y + s * 2);
+      ctx.quadraticCurveTo(q.x, q.y, q.x - s * 2, q.y); ctx.quadraticCurveTo(q.x, q.y, q.x, q.y - s * 2);
+      ctx.fill();
+    }
   }
 
   const ro = new ResizeObserver(() => { if (alive) layout(); });
@@ -193,6 +206,16 @@ export function createMachine(root, { onCount } = {}) {
     shift,
     poured: () => counts.length > 0 && parts.every((p) => p.st === 3),
     highlight(k) { best = k; draw(); },
+    // a small burst of sparks from the tip of a tray (the winning one, after the pour)
+    burst(k) {
+      if (REDUCED || !geo || k < 0 || !counts[k]) return;
+      const tip = slotXY(k, counts[k] - 1), y = geo.lanes[k].cy, now = performance.now();
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * 6.2832 + Math.random() * 0.35, v = 50 + Math.random() * 90;
+        sparks.push({ x: tip.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t0: now + Math.random() * 60, life: 620 + Math.random() * 380, r: 1.4 + Math.random() * 2 });
+      }
+      run();
+    },
     reset() { counts = []; best = -1; settleCb = null; parts.forEach((p) => { p.st = 0; p.rel = 0; p.lane = -1; p.slot = -1; if (geo) hopperXY(p); }); draw(); },
     destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); },
   };

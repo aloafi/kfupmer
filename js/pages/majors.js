@@ -77,7 +77,7 @@ function card(m, i) {
   const on = inList(m.code), d = m.central - m.c26;
   const a = m.lower - 1, b = m.upper + 1, P = (v) => ((v - a) / (b - a)).toFixed(4);
   return `<div class="mjw" data-i="${i}" data-code="${esc(m.code)}" style="--dl:${(i * 0.02).toFixed(3)}s">
-    <a class="mj" href="#/m/${encodeURIComponent(m.code)}" aria-label="${esc(m.name)}">
+    <a class="mj" href="#/m/${encodeURIComponent(m.code)}">
       <span class="r1"><span class="code${dcode(m).length > 5 ? " long" : ""}">${esc(dcode(m))}</span>${m.c25 == null ? '<span class="new">جديد</span>' : ""}</span>
       <span class="nm">${esc(m.name)}</span>
       <span class="fc"><span>الحد المتوقع</span><b class="num">${f2(m.central)}</b><small class="num up">${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(2)}</small></span>

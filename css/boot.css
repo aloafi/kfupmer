@@ -1,0 +1,66 @@
+/* loading screen: inlined into index.html so the tower paints before the main stylesheet arrives */
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; font-display: swap; src: url("/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 700; font-display: swap; src: url("/fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+.boot { --ivory: #F3F0E7; --green: #123C32; --muted: #5E6E68; --gold: #D5B779; --io: cubic-bezier(.65, 0, .35, 1); }
+html.bt-on { overflow: hidden; }
+html.bt-on #app, html.bt-on #app * { animation-play-state: paused !important; }
+.boot { display: none; }
+html.bt-show .boot { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px;
+  background: radial-gradient(ellipse 70% 55% at 50% 44%, #FFFDF6 0%, #F8F4EA 45%, var(--ivory) 100%); --k: 1; }
+.boot.bt-q { --k: .55; }
+.bt-stage { display: grid; justify-items: center; gap: 12px; transition: opacity .34s ease, transform .5s var(--io); }
+.boot.bt-exit .bt-stage { opacity: 0; transform: translateY(-16px) scale(.97); }
+.bt-svg { display: block; height: min(54vh, 420px); width: auto; overflow: visible; }
+.bt-k { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 3; stroke-dashoffset: 1.05;
+  animation: bt-ink calc(var(--dur) * var(--k)) var(--io) calc(var(--dly) * var(--k)) forwards; }
+@keyframes bt-ink { to { stroke-dashoffset: 0; } }
+.bt-out { stroke: #03633C; stroke-width: 16; --dur: .95s; --dly: .05s; }
+.bt-gr { stroke: #03633C; stroke-width: 12; --dur: .6s; --dly: 0s; }
+.bt-fl { stroke: #B8975A; stroke-width: 3; opacity: .32; --dur: .75s; --dly: calc(.28s + var(--i) * .045s); }
+.bt-rg { stroke: #B8975A; stroke-width: 3; opacity: .45; --dur: .55s; --dly: calc(.4s + var(--i) * .08s); }
+.bt-shadow { fill: var(--green); opacity: 0; animation: bt-shadow .6s ease .1s forwards; }
+.bt-glow { opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; }
+.boot.bt-fin .bt-glow { animation: bt-glow calc(1s * var(--k)) ease-out forwards; }
+@keyframes bt-glow { 0% { opacity: 0; transform: scale(.7); } 45% { opacity: 1; } 100% { opacity: .55; transform: scale(1.05); } }
+.bt-cl { fill: #FFFDF8; stroke: #DDD3BD; stroke-width: 5; stroke-linejoin: round; opacity: 0;
+  animation: bt-clin .9s ease calc((.15s + var(--i) * .12s) * var(--k)) forwards, bt-drift 7s ease-in-out calc(var(--i) * -2.3s) infinite alternate; }
+@keyframes bt-clin { to { opacity: 1; } }
+@keyframes bt-drift { from { transform: translateX(-18px); } to { transform: translateX(22px); } }
+.bt-nib { fill: #FBE6A6; stroke: #E2BF6B; stroke-width: 9; stroke-opacity: .5; transition: opacity .3s ease; }
+.boot.bt-met .bt-nib { opacity: 0; }
+.bt-apx { fill: #E2BF6B; transform: scale(0); transform-box: fill-box; transform-origin: 50% 50%; }
+.boot.bt-met .bt-apx { animation: bt-tw calc(.85s * var(--k)) cubic-bezier(.3, 1.4, .5, 1) both; }
+.bt-ring { fill: none; stroke: #E2BF6B; stroke-width: 6; opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; }
+.boot.bt-met .bt-ring { animation: bt-ring calc(.7s * var(--k)) ease-out both; }
+@keyframes bt-ring { 0% { opacity: .9; transform: scale(.3); } 100% { opacity: 0; transform: scale(2.6); } }
+@keyframes bt-shadow { to { opacity: .08; } }
+.bt-band { fill: #FFFBF0; opacity: .72; }
+.bt-sketch { transition: opacity .45s ease; }
+.boot.bt-fin .bt-sketch { opacity: .6; }
+.bt-lip { fill: none; stroke: #D3BC95; stroke-width: 9; opacity: .55; }
+.bt-wf { fill: #F2DB9F; opacity: .75; }
+.bt-wl { fill: none; stroke: var(--gold); stroke-width: 6; stroke-linecap: round; }
+.bt-wave { transition: opacity .3s ease; }
+.boot.bt-fin .bt-wave { opacity: 0; }
+.bt-w { fill: #055735; transform: scale(0); transform-box: fill-box; transform-origin: 50% 50%; transition: transform .42s cubic-bezier(.34, 1.8, .6, 1); }
+.bt-cw { fill: #1F6B46; }
+.bt-w.on { transform: none; }
+.bt-shine { opacity: 0; }
+.boot.bt-fin .bt-shine { animation: bt-shine calc(.8s * var(--k)) cubic-bezier(.45, 0, .2, 1) forwards; }
+@keyframes bt-shine { from { opacity: 1; transform: translateX(-420px); } to { opacity: 1; transform: translateX(1000px); } }
+.bt-sp { fill: #E2BF6B; transform: scale(0); transform-box: fill-box; transform-origin: 50% 50%; }
+.boot.bt-fin .bt-sp { animation: bt-tw calc(.9s * var(--k)) cubic-bezier(.3, 1.4, .5, 1) calc(var(--i) * .09s * var(--k)) both; }
+@keyframes bt-tw { 0% { transform: scale(0) rotate(-30deg); } 45% { transform: scale(1.15) rotate(0); } 100% { transform: scale(0) rotate(25deg); } }
+.bt-brand { display: block; height: 24px; width: auto; fill: var(--green); opacity: 0; animation: bt-up .5s ease calc(.3s * var(--k)) forwards; }
+.bt-cap { margin: 0; display: flex; gap: 8px; align-items: baseline; font: 500 13px/1.4 "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif; color: var(--muted);
+  opacity: 0; animation: bt-up .5s ease calc(.45s * var(--k)) forwards; }
+.bt-cap b { font-weight: 700; color: var(--green); min-width: 4ch; direction: ltr; text-align: right; font-variant-numeric: tabular-nums; }
+@keyframes bt-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.boot.bt-r .bt-k { animation: none; stroke-dashoffset: 0; stroke-dasharray: none; }
+.boot.bt-r .bt-w { transform: none; transition: none; }
+.boot.bt-r .bt-wave, .boot.bt-r .bt-shine, .boot.bt-r .bt-sp, .boot.bt-r .bt-nib, .boot.bt-r .bt-apx, .boot.bt-r .bt-ring, .boot.bt-r .bt-glow { display: none; }
+.boot.bt-r .bt-cl { animation: none; opacity: 1; }
+.boot.bt-r .bt-shadow { animation: none; opacity: .08; }
+.boot.bt-r .bt-brand, .boot.bt-r .bt-cap { animation: none; opacity: 1; }
+@media (max-height: 560px) { .bt-svg { height: 46vh; } .bt-brand { height: 20px; } }
+@media print { .boot { display: none; } }
