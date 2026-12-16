@@ -146,6 +146,7 @@ function askMode() {
         <button data-m="plain">${ICON.list}بدون احتمالات<span>ترتيب فقط، مثل بوابة الجامعة</span></button>
       </div></div>`;
   document.body.appendChild(m);
+  onLeave(() => { if (m.isConnected) { document.removeEventListener("keydown", onKey); m.remove(); } });
   const pick = (v) => {
     document.removeEventListener("keydown", onKey);
     const changed = v !== mode();
