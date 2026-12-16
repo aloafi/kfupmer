@@ -1,5 +1,6 @@
 // Simulation client: uses a module worker when available, otherwise runs in small chunks on the main thread.
 import { simulate, column } from "./engine.js";
+import { S, bus } from "./state.js";
 
 let worker = null, D = null, seq = 0;
 const pending = new Map();
@@ -57,13 +58,29 @@ async function local(m, onProgress) {
 }
 
 // one shared run per setting: the home page and other pages reuse the same promise
-let homeKey = null, homeP = null;
+// every caller can follow the progress of the run it shares (the loading screen and the matrix both listen)
+let homeKey = null, homeP = null, homeRun = null;
 export function homeSim(opts, onProgress) {
   const key = `${opts.comp}|${opts.p2}`;
-  if (key === homeKey && homeP) return homeP;
+  if (key === homeKey && homeP) {
+    if (onProgress && homeRun) { homeRun.subs.add(onProgress); onProgress(homeRun.last); }
+    return homeP;
+  }
   homeKey = key;
-  homeP = call({ cmd: "home", runs: 40000, chunks: 8, opts }, onProgress).then((r) => r.cols);
+  const run = (homeRun = { subs: new Set(onProgress ? [onProgress] : []), last: 0 });
+  homeP = call({ cmd: "home", runs: 40000, chunks: 8, opts }, (p) => { run.last = p; run.subs.forEach((f) => f(p)); })
+    .then((r) => { run.last = 1; return r.cols; });
   return homeP;
 }
 export const majorSim = (idx, runs, opts = {}, seed = 77) => call({ cmd: "major", idx, runs, opts, seed }).then((r) => r.v);
 export const jointSim = (idxs, opts = {}, runs = 30000, seed = 4242) => call({ cmd: "joint", idxs, runs, seed, opts });
+
+// run (or reuse) the shared 40,000-run simulation for the current settings, then tell every page
+export async function ensureHome(onProgress) {
+  const opts = { ...S.homeOpts };
+  if (S.home && S.home.opts.comp === opts.comp && S.home.opts.p2 === opts.p2) return S.home;
+  const cols = await homeSim(opts, onProgress);
+  if (opts.comp !== S.homeOpts.comp || opts.p2 !== S.homeOpts.p2) return null; // a newer setting replaced this one
+  if (!S.home || S.home.cols !== cols) { S.home = { cols, opts }; bus.emit("home"); }
+  return S.home;
+}

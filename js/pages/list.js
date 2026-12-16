@@ -1,6 +1,7 @@
 // Preference simulator: the same flow as ordering majors in the application portal (add with +, drag to order,
 // up to 30), in the KFUPMer look, then a simulated sorting result from the joint Monte Carlo forecast.
-import { S, listen, setList, setScore, onLeave } from "../state.js";
+import { S, listen, setList, onLeave } from "../state.js";
+import { openScoreSheet, summaryText } from "../score.js";
 import { $, $$, esc, gl, STAR, ICON, chanceSorted, setNum, toast, shareLink, footer, dcode, CLS, flip, REDUCED, wait, smoothDetails } from "../ui.js";
 import { classify } from "../stats.js";
 import { jointSim } from "../sim.js";
@@ -44,14 +45,10 @@ export function renderList(app, hash) {
       <p class="ps-tag"><span class="tag-unoff">محاكاة غير رسمية</span>نفس طريقة ترتيب الرغبات في بوابة التقديم، والنتيجة من توقعات الموقع.</p>
       <nav class="steps" id="steps" aria-label="خطوات المحاكاة">
         <button type="button" data-s="1"><span>1. موزونتك</span></button>
-        <button type="button" data-s="2"><span class="lg">2. اختيار التخصصات</span><span class="sh">2. التخصصات</span></button>
-        <button type="button" data-s="3"><span class="lg">3. نتيجة الفرز</span><span class="sh">3. النتيجة</span></button>
+        <button type="button" data-s="2"><span class="l-long">2. اختيار التخصصات</span><span class="l-short">2. التخصصات</span></button>
+        <button type="button" data-s="3"><span class="l-long">3. نتيجة الفرز</span><span class="l-short">3. النتيجة</span></button>
       </nav>
-      <div class="ps-score" id="psScore">
-        <label for="psIn">موزونتك</label>
-        <div class="score sm"><button type="button" data-d="-0.25" aria-label="أنقص">−</button><input id="psIn" type="number" inputmode="decimal" step="0.01" min="60" max="100" placeholder="85.50" aria-label="موزونتك"><button type="button" data-d="0.25" aria-label="زد">+</button></div>
-        <span class="small" id="psScoreHint"></span>
-      </div>
+      <div class="ps-score" id="psScore"></div>
       <div class="ps-info">${I.info}<span>${shared ? "هذي القائمة للعرض فقط. احفظها كقائمتك عشان تعدّل عليها." : `رتّب التخصصات حسب رغبتك. اضغط على <i class="mini-plus">${I.plus}</i> أو اسحب التخصص لقائمتك، ورتّبها بالسحب من <i class="mini-move">${I.move}</i>.`}</span></div>
       <div class="ps-cols${shared ? " solo" : ""}">
         ${shared ? "" : `<div class="ps-col" id="availCol">
@@ -88,19 +85,18 @@ export function renderList(app, hash) {
         setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = "احفظها كقائمتي"; } }, 3500);
         return;
       }
-      setList(shared.codes.slice(0, MAX));
-      if (shared.s != null && S.score == null) setScore(shared.s);
+      setList(shared.codes.slice(0, MAX)); // the list only: someone else's score never becomes yours
       toast("حفظناها كقائمتك ⭐");
       location.hash = "#/list";
     };
   }
-  wireScore();
+  paintScoreBox();
   wireSteps();
   if (!shared) wirePicker();
   wireActions();
   paintAll(true);
   listen("list", () => { paintAll(false); flashSaved(); });
-  listen("score", () => { syncScore(); paintAll(false); });
+  listen("score", () => { paintScoreBox(); paintAll(false); });
   listen("home", () => paintChips());
   onLeave(() => { clearTimeout(jobT); jobN++; endDrag(true); });
 }
@@ -115,19 +111,15 @@ function parseShared(hash) {
   return { codes: uniq, s: s >= 60 && s <= 100 ? s : null };
 }
 
-/* ------------------------------------------------------------------ step 1: score */
-function wireScore() {
-  const inp = $("#psIn");
-  syncScore();
-  inp.oninput = () => { const v = parseFloat(inp.value); if (v >= 60 && v <= 100) setScore(v); };
-  $$("#psScore button[data-d]").forEach((b) => b.onclick = () => { setScore(Math.min(100, Math.max(60, (S.score ?? 85) + +b.dataset.d))); });
-  if (shared && shared.s != null) { inp.disabled = true; $$("#psScore button").forEach((b) => (b.disabled = true)); }
-}
-function syncScore() {
-  const inp = $("#psIn"), s = score();
-  if (inp && document.activeElement !== inp) inp.value = s == null ? "" : s.toFixed(2);
-  const h = $("#psScoreHint");
-  if (h) h.textContent = shared && shared.s != null ? "موزونة صاحب القائمة" : s == null ? "اكتبها عشان تطلع فرصك ونتيجة الفرز" : "تنحفظ في جهازك وتتحدث بها كل الصفحات";
+/* ------------------------------------------------------------------ step 1: score (entered once, shared by every page) */
+function paintScoreBox() {
+  const el = $("#psScore"), s = score();
+  if (!el) return;
+  if (shared && shared.s != null) { el.innerHTML = `<span class="pss-l">موزونة صاحب القائمة</span><b class="num">${shared.s.toFixed(2)}</b>`; return; }
+  el.innerHTML = s == null
+    ? `<span class="pss-l">موزونتك</span><span class="small">أدخلها عشان تطلع فرصك ونتيجة الفرز</span><button type="button" class="btn sm" id="psEdit">${ICON.edit}<span>أدخل موزونتك</span></button>`
+    : `<span class="pss-l">موزونتك</span><b class="num">${s.toFixed(2)}</b><span class="small">${esc(summaryText())}</span><button type="button" class="btn ghost sm" id="psEdit">${ICON.edit}<span>عدّل</span></button>`;
+  $("#psEdit").onclick = () => openScoreSheet();
 }
 
 /* ------------------------------------------------------------------ steps bar */
@@ -136,7 +128,7 @@ function wireSteps() {
     const b = e.target.closest("button[data-s]");
     if (!b) return;
     const s = b.dataset.s, beh = REDUCED ? "auto" : "smooth";
-    if (s === "1") { $("#psScore").scrollIntoView({ behavior: beh, block: "center" }); setTimeout(() => $("#psIn")?.focus({ preventScroll: true }), 350); }
+    if (s === "1") { $("#psScore").scrollIntoView({ behavior: beh, block: "center" }); if (!(shared && shared.s != null)) setTimeout(() => openScoreSheet(), 300); }
     if (s === "2") $(shared ? "#picksCol" : ".ps-cols").scrollIntoView({ behavior: beh, block: "start" });
     if (s === "3") { $("#psRes").scrollIntoView({ behavior: beh, block: "start" }); if (canRun() && !resShown) setTimeout(runSort, 450); }
   };
@@ -438,7 +430,7 @@ function wireActions() {
     if (!S.list.length) return toast("أضف رغباتك أول");
     const title = "رغباتي في جامعة البترول — KFUPMer";
     if (S.score == null) return shareLink(title, linkFor(false));
-    choose("تضيف موزونتك للرابط؟", [["مع موزونتي", () => shareLink(title, linkFor(true))], ["بدون الموزونة", () => shareLink(title, linkFor(false))]]);
+    choose("تضيف موزونتك للرابط؟", [["بدون الموزونة", () => shareLink(title, linkFor(false))], ["مع موزونتي", () => shareLink(title, linkFor(true))]]);
   };
   $("#aShot").onclick = () => snapshot();
   $("#aCopy").onclick = async () => {

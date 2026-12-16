@@ -15,10 +15,11 @@ export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 export const dcode = (m) => (m.code === "BIOE Pre-Med" ? "Pre-Med" : m.code);
 export const DISC = "موقع مستقل وغير رسمي. التوقعات مبنية على استبيانات طلابية غير رسمية، ولا تمثل جامعة الملك فهد للبترول والمعادن ولا أي أرقام معتمدة منها.";
+// how a score compares with a major's forecast range, in plain words
 export const CLS = {
-  above: { t: "فوق النطاق المتوقع", s: "فوق النطاق", c: "above" },
-  within: { t: "داخل النطاق المتوقع", s: "داخل النطاق", c: "within" },
-  below: { t: "تحت النطاق المتوقع", s: "تحت النطاق", c: "below" },
+  above: { t: "فرصتك قوية", s: "قوية", d: "موزونتك فوق نطاق الحد", c: "above" },
+  within: { t: "على الحد", s: "على الحد", d: "موزونتك داخل نطاق الحد", c: "within" },
+  below: { t: "صعبة", s: "صعبة", d: "موزونتك تحت نطاق الحد", c: "below" },
 };
 
 // headings are Thmanyah outlines; with draw=true they sketch themselves in from right to left
@@ -32,6 +33,7 @@ export function gl(key, cls = "", label = "", draw = true) {
 export const STAR = `<svg class="star-ic" viewBox="0 0 40 40" aria-hidden="true"><polygon points="20,3 24.6,14.3 36.8,14.7 27.2,22.3 30.6,34 20,27.2 9.4,34 12.8,22.3 3.2,14.7 15.4,14.3" fill="#D5B779" stroke="#293B36" stroke-width="3" stroke-linejoin="round"/></svg>`;
 const sv = (body, vb = "0 0 24 24") => `<svg viewBox="${vb}" aria-hidden="true">${body}</svg>`;
 export const ICON = {
+  lock: sv(`<rect x="4.5" y="10" width="15" height="11.5" rx="3" fill="#D5B779" stroke="#293B36" stroke-width="2"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10" fill="none" stroke="#293B36" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="15.5" r="1.6" fill="#123C32"/>`),
   target: sv(`<circle cx="12" cy="12" r="10" fill="#D5B779" stroke="#293B36" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="#F3F0E7" stroke="#293B36" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="#123C32"/>`),
   trend: sv(`<rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="#C9D6CE" stroke="#293B36" stroke-width="2"/><path d="M5 16l4.5-4.5 3 3L19 8" fill="none" stroke="#123C32" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`),
   gear: sv(`<circle cx="12" cy="12" r="10" fill="#7D9B8B" stroke="#293B36" stroke-width="2"/><path d="M12 6v3M12 15v3M6 12h3M15 12h3" stroke="#F3F0E7" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6" fill="#F3F0E7" stroke="#293B36" stroke-width="1.6"/>`),
@@ -42,6 +44,7 @@ export const ICON = {
   starF: sv(`<path d="M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.3 6.4L12 16.9 6.4 20.1l1.3-6.4L2.9 9.4l6.4-.7z" fill="#D5B779" stroke="#293B36" stroke-width="2" stroke-linejoin="round"/>`),
   share: sv(`<path d="M12 3v12M7.5 7.5L12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>`),
   home: sv(`<path d="M3.5 11L12 4l8.5 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>`),
+  grid: sv(`<rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.1"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.1"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.1"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.1"/>`),
   list: sv(`<path d="M12 3.6l2.3 4.9 5.3.6-4 3.6 1.1 5.3L12 15.3 7.3 18l1.1-5.3-4-3.6 5.3-.6z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>`),
   info: sv(`<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M12 11v6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.4" fill="currentColor"/>`),
   search: sv(`<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>`),
@@ -76,6 +79,9 @@ export function chanceSorted(sorted, x) {
 /* ------------------------------------------------------------------ motion */
 let io = null;
 export function observe(root = document, instant = false) {
+  // while the loading screen is up, wait: the page's entrance plays as the tower opens onto it
+  const boot = window.__boot;
+  if (boot && boot.active && !boot.out) { boot.after(() => observe(root, instant)); return; }
   const els = $$(".reveal:not(.in)", root);
   if (instant || REDUCED || !("IntersectionObserver" in window)) { els.forEach((e) => revealNow(e, instant)); return; }
   if (!io) io = new IntersectionObserver((entries) => entries.forEach((en) => {
@@ -182,5 +188,6 @@ export function smoothDetails(root = document) {
 
 export function footer() {
   return `<footer class="foot"><div class="disc">${DISC}</div>
-    <p class="small">الأرقام توقعات تقديرية وليست ضمان قبول ولا رفض. آخر تحديث: ديسمبر 2026 (بيانات دفعة 27 من الفترة الأولى).</p></footer>`;
+    <p class="small">الأرقام توقعات تقديرية وليست ضمان قبول ولا رفض. آخر تحديث: ديسمبر 2026 (بيانات دفعة 27 من الفترة الأولى).</p>
+    <p class="small priv-line">${ICON.lock}<span>بياناتك تنحفظ في جهازك بس. <a href="#/method?privacy">التفاصيل</a></span></p></footer>`;
 }

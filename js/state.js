@@ -4,16 +4,20 @@ export const store = {
   set(k, v) { try { localStorage.setItem("kfupmer:" + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
 };
 
+const savedScore = store.get("score", null);
 export const S = {
   D: null,
-  role: store.get("role", null),
-  score: store.get("score", null),
+  role: store.get("role", null) || "student",
+  score: savedScore,
+  // how the student entered the score: Qudrat + university test, Qudrat + science + skills, or the weighted score itself
+  inputs: store.get("inputs", null) || (savedScore != null ? { mode: "w", w: savedScore } : { mode: "qt" }),
   list: store.get("list", []),
   home: null,                 // { cols: sorted Float32Array per major, opts }
   homeOpts: { comp: 0, p2: 0.25 },
   heroDrawn: false,
   lastMajor: null,
-  homeScroll: 0,
+  scrollMem: {},              // scroll position per page, restored when coming back from a major
+  from: null,                 // page the current major page was opened from
   view: store.get("view", null), // "cards" | "table"
 };
 
@@ -35,6 +39,16 @@ export function setScore(v) {
   S.score = s;
   store.set("score", s);
   bus.emit("score", s);
+}
+export function setInputs(patch) {
+  S.inputs = { ...S.inputs, ...patch };
+  store.set("inputs", S.inputs);
+  bus.emit("inputs", S.inputs);
+}
+// a weighted score that arrives as a single number (shared link, example button)
+export function setScoreDirect(v) {
+  setInputs({ mode: "w", w: v == null ? null : Math.round(v * 100) / 100 });
+  setScore(v);
 }
 export function setRole(r) { S.role = r; store.set("role", r); bus.emit("role", r); }
 export function inList(code) { return S.list.includes(code); }

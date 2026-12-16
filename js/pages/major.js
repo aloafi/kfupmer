@@ -1,4 +1,6 @@
-import { S, listen, setScore, toggleList, inList, setRole } from "../state.js";
+import { S, listen, toggleList, inList, setRole } from "../state.js";
+import { openScoreSheet } from "../score.js";
+import { fieldLabel } from "../meta.js";
 import { $, $$, esc, f2, ceil4, fmtInt, pctChip, gl, STAR, ICON, chanceSorted, setNum, toast, shareLink, footer, dcode, CLS, REDUCED, wait, easeOut, colorFor, tween } from "../ui.js";
 import { classify } from "../stats.js";
 import { majorSim } from "../sim.js";
@@ -14,7 +16,8 @@ export function renderMajor(app, code) {
   cur = { m, i, base: null };
   const on = inList(m.code);
   const tags = [
-    `<span class="chip flat">ثقة ${m.fcConf === "Low" ? "منخفضة" : "متوسطة"}</span>`,
+    `<span class="chip flat">${fieldLabel(m.code)}</span>`,
+    `<span class="chip flat">ثقة التوقع ${m.fcConf === "Low" ? "منخفضة" : "متوسطة"}</span>`,
     m.supported ? `<span class="chip flat green">مدعوم بالأدلة</span>` : `<span class="chip flat">توقع مشروط</span>`,
     m.c25 == null ? `<span class="chip flat gold">تخصص جديد</span>` : "",
     m.tilt === "up" ? `<span class="chip flat gold">يميل للأعلى</span>` : m.tilt === "down" ? `<span class="chip flat">يميل للأقل</span>` : "",
@@ -22,8 +25,9 @@ export function renderMajor(app, code) {
   const prev = D.majors[i - 1], next = D.majors[i + 1];
   const myScore = S.score ?? +ceil4(m.central);
   const exec = S.role === "exec";
+  const back = { home: ["#/", "الرئيسية"], majors: ["#/majors", "كل التخصصات"], list: ["#/list", "محاكي الرغبات"], method: ["#/method", "كيف حسبنا؟"] }[S.from] || ["#/majors", "كل التخصصات"];
   app.innerHTML = `
-    <a class="chip back" href="#/">${ICON.prev} كل التخصصات</a>
+    <a class="chip back" href="${back[0]}" id="backLnk">${ICON.prev} ${back[1]}</a>
     <section class="card reveal mcard">
       <div class="mtop">
         <div class="codebadge" style="view-transition-name:badge">${esc(dcode(m))}</div>
@@ -36,16 +40,16 @@ export function renderMajor(app, code) {
       <div class="tags">${tags}</div>
       <div class="you-box" id="youBox"></div>
       <div class="big">
-        <div class="main"><b>${f2(m.central)}</b><span>توقع دفعة 27</span></div>
-        <div><b class="rng">${f2(m.lower)}–${f2(m.upper)}</b><span>النطاق المتوقع</span></div>
-        <div><b id="safeV" class="skel">00.00</b><span>موزونة الأمان (95%)</span></div>
+        <div class="main"><b>${f2(m.central)}</b><span>الحد المتوقع 2027</span></div>
+        <div><b class="rng">${f2(m.lower)}–${f2(m.upper)}</b><span>النطاق</span></div>
+        <div><b id="safeV" class="skel">00.00</b><span>للأمان (95%)</span></div>
       </div>
     </section>
 
     <section class="card reveal">
       <div class="head">${STAR}${gl("years", "", "موزونات السنوات")}</div>
       <div class="chart" id="yc"></div>
-      <p class="small">الأرقام أقل موزونة بلّغ عنها طالب مقبول في استبيانات الطلاب. الشريط الذهبي هو النطاق المتوقع لدفعة 27.</p>
+      <p class="small">أقل موزونة بلّغ عنها طالب مقبول في استبيانات الطلاب. الشريط الذهبي = النطاق المتوقع لدفعة 27.</p>
     </section>
 
     <section class="card reveal">
@@ -56,7 +60,7 @@ export function renderMajor(app, code) {
 
     <section class="card reveal" id="lab">
       <div class="head">${STAR}${gl("lab", "", "مختبر الاحتمالات")}</div>
-      <p class="small" style="margin-top:0">اكتب الموزونة، اختر الظروف، وشغّل 100,000 محاكاة. كل محاكاة تسحب عشوائياً: عينة جديدة من البيانات، والمنافسة، وأثر الفترة الثانية، وإعادة القدرات، وانحياز الاستبيانات، وخطأ النموذج.</p>
+      <p class="small" style="margin-top:0">اختر موزونة وظروف، وشغّل 100,000 محاكاة وشوف فرصتك تتكوّن قدامك.</p>
       <div class="score" style="margin-bottom:14px">
         <button type="button" id="lMinus" aria-label="أنقص">−</button>
         <input id="lScore" type="number" inputmode="decimal" step="0.05" value="${myScore.toFixed(2)}" aria-label="الموزونة في المختبر">
@@ -93,6 +97,8 @@ export function renderMajor(app, code) {
     </nav>
     ${footer()}`;
 
+  // back keeps the scroll position of the page you came from
+  $("#backLnk").onclick = (e) => { if (S.from && history.length > 1) { e.preventDefault(); history.back(); } };
   // header actions
   $("#mStar").onclick = (e) => {
     const b = e.currentTarget, onNow = toggleList(m.code);
@@ -134,27 +140,26 @@ function renderYou() {
   if (!box || !cur) return;
   const { m, i } = cur, s = S.score;
   if (s == null) {
-    box.innerHTML = `<div class="you-cta"><p><b>وش فرصتك أنت؟</b> اكتب موزونتك وتطلع لك هنا.</p>
-      <div class="score sm"><button type="button" data-d="-0.25" aria-label="أنقص">−</button><input id="yIn" type="number" inputmode="decimal" step="0.01" placeholder="85.50" aria-label="موزونتك"><button type="button" data-d="0.25" aria-label="زد">+</button></div></div>`;
-    const inp = $("#yIn");
-    inp.oninput = () => { const v = parseFloat(inp.value); if (v >= 60 && v <= 100) setScore(v); };
-    box.querySelectorAll("button[data-d]").forEach((b) => b.onclick = () => setScore((S.score ?? 85) + +b.dataset.d));
+    box.innerHTML = `<div class="you-cta"><p><b>وش فرصتك أنت؟</b> أدخل موزونتك وتطلع لك هنا.</p>
+      <button type="button" class="btn" id="yIn">${ICON.edit}<span>أدخل موزونتك</span></button></div>`;
+    $("#yIn").onclick = () => openScoreSheet();
     return;
   }
   const sorted = cur.base?.sorted ?? (S.home ? S.home.cols[i] : null);
   const c = sorted ? chanceSorted(sorted, s) : null, cls = classify(m, s);
   const safe = cur.base ? +ceil4(cur.base.p95) : null;
-  const safeTxt = safe == null ? "" : s >= safe ? ` وموزونتك فوق موزونة الأمان (${safe.toFixed(2)}).` : ` ولموزونة الأمان (<span class="num">${safe.toFixed(2)}</span>) تحتاج <b class="num">+${(safe - s).toFixed(2)}</b>.`;
+  const safeTxt = safe == null ? "" : s >= safe ? ` وفوق موزونة الأمان (<span class="num">${safe.toFixed(2)}</span>).` : ` وللأمان (<span class="num">${safe.toFixed(2)}</span>) تحتاج <b class="num">+${(safe - s).toFixed(2)}</b>.`;
   const tip = cls === "above"
-    ? `موزونتك أعلى من أعلى تقدير للحد بـ <b class="num">+${(s - m.upper).toFixed(2)}</b>.${safeTxt}`
-    : `عشان تصير فوق النطاق لازم تتعدى <span class="num">${f2(m.upper)}</span> (أكثر من <b class="num">+${(m.upper - s).toFixed(2)}</b>).${safeTxt}`;
+    ? `موزونتك فوق أعلى تقدير للحد بـ <b class="num">+${(s - m.upper).toFixed(2)}</b>.${safeTxt}`
+    : `توصل لـ«قوية» لو تعديت <span class="num">${f2(m.upper)}</span> (تحتاج <b class="num">+${(m.upper - s).toFixed(2)}</b>).${safeTxt}`;
   const had = box.querySelector(".you-ring");
   if (!had) {
     box.innerHTML = `<div class="you">
       <div class="you-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" class="r-track"/><circle cx="60" cy="60" r="48" class="r-val" id="rVal" pathLength="1"/></svg>
         <div class="r-num"><b id="rNum">…</b><span>فرصتك</span></div></div>
       <div class="you-txt"><p class="you-h"><b>بموزونتك <span id="yS" class="num"></span></b> <span class="cls-tag" id="yCls"></span></p><p class="small" id="yTip"></p>
-        <button class="lnk small" id="toLab">جرّب ظروف ثانية في المختبر ↓</button></div></div>`;
+        <button class="lnk small" id="toLab">جرّب ظروف ثانية في المختبر ↓</button> <button class="lnk small" id="yEdit">عدّل موزونتك</button></div></div>`;
+    $("#yEdit").onclick = () => openScoreSheet();
     $("#toLab").onclick = () => $("#lab")?.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" });
   }
   $("#yS").textContent = s.toFixed(2);
@@ -178,8 +183,8 @@ function renderAlts() {
     return `<a class="alt ${cls ? "cls-" + cls : ""}" href="#/m/${encodeURIComponent(m.code)}"><span class="a-dir">${dir}</span><b>${esc(dcode(m))}</b><span class="a-nm">${esc(m.short)}</span>
       <span class="a-fc num">${f2(m.central)}</span>${c != null ? `<span class="a-pc">${pctChip(c)}</span>` : ""}</a>`;
   };
-  box.innerHTML = (up.length ? `<p class="small">حدها أعلى بشوي:</p><div class="alt-row">${up.map((m) => mini(m, "أصعب")).join("")}</div>` : "") +
-    (down.length ? `<p class="small">حدها أقل بشوي (فرصتك فيها أعلى):</p><div class="alt-row">${down.map((m) => mini(m, "أسهل")).join("")}</div>` : "");
+  box.innerHTML = (up.length ? `<p class="small">حدها أعلى شوي:</p><div class="alt-row">${up.map((m) => mini(m, "أصعب")).join("")}</div>` : "") +
+    (down.length ? `<p class="small">حدها أقل شوي (فرصتك أعلى):</p><div class="alt-row">${down.map((m) => mini(m, "أسهل")).join("")}</div>` : "");
 }
 
 /* ------------------------------------------------------------------ years chart */
@@ -239,19 +244,18 @@ function analysis(m, base) {
     return [
       pt("target", `<b>الخلاصة:</b> نتوقع أقل موزونة مقبولة في ${esc(m.name)} لدفعة 27 عند <span class="num">${f2(m.central)}</span>، ونطاقه المتوقع بين <span class="num">${f2(m.lower)}</span> و<span class="num">${f2(m.upper)}</span>. يعني ارتفاع بنحو <span class="num">${d.toFixed(2)}</span> نقطة عن دفعة 26.`),
       pt("trend", `<b>المسار:</b> ${trend}`),
-      pt("gear", `<b>المحرك:</b> مستوى المتقدمين هالسنة أعلى بوضوح. متوسط التحصيلي المبكر <span class="num">${Math.round(k.test27)}</span> مقابل <span class="num">${Math.round(k.test26)}</span> في الفترة الثانية السنة الماضية، والقدرات شبه ثابتة. ونسبة اللي فوق 85 بين أصحاب 80 فأكثر ارتفعت من <span class="num">${Math.round(k.share85_26)}%</span> إلى <span class="num">${Math.round(k.share85_27)}%</span>.`),
+      pt("gear", `<b>المحرك:</b> مستوى المتقدمين هالسنة أعلى بوضوح. متوسط اختبار الجامعة <span class="num">${Math.round(k.test27)}</span> مقابل <span class="num">${Math.round(k.test26)}</span> في الفترة الثانية السنة الماضية، والقدرات شبه ثابتة. ونسبة اللي فوق 85 بين أصحاب 80 فأكثر ارتفعت من <span class="num">${Math.round(k.share85_26)}%</span> إلى <span class="num">${Math.round(k.share85_27)}%</span>.`),
       pt("shield", `<b>الثقة:</b> ${conf}`),
       pt("warn", `<b>المخاطر:</b> ${risk} زيادة المتقدمين 10% ترفع حده نحو <span class="num">${(m.sens10 ?? 0).toFixed(2)}</span> نقطة.`),
       pt("dice", `<b>المحاكاة:</b> في ${fmtInt(base.n)} محاكاة، 80% من النتائج بين <span class="num">${f2(base.p10)}</span> و<span class="num">${f2(base.p90)}</span>، و95% منها تحت <span class="num">${f2(base.p95)}</span>.`),
     ].join("");
   }
   return [
-    pt("target", `<b>التوقع:</b> أقل موزونة تنقبل في ${esc(m.name)} هالسنة غالباً حول <span class="num">${f2(m.central)}</span>.`),
-    pt("shield", `<b>عشان تكون مطمئن:</b> موزونة <span class="num">${safe}</span> أو أكثر. هذي أعلى من 95% من نتائج المحاكاة، بس مو ضمان.`),
-    pt("trend", `<b>وش يعني لموزونتك:</b> فوق <span class="num">${safe}</span> وضعك مريح. بين <span class="num">${f2(m.central)}</span> و<span class="num">${safe}</span> فرصتك جيدة بس مو مضمونة. وأقل من <span class="num">${f2(m.lower)}</span> صعب، فخل في رغباتك خيارات ثانية.`),
-    pt("gear", `<b>ليش يرتفع؟</b> السنة الماضية كان حده <span class="num">${f2(m.c26)}</span>. هالسنة الطلاب جابوا درجات أعلى في التحصيلي المبكر، فالمنافسة أقوى والحد يرتفع.`),
+    pt("target", `<b>التوقع:</b> أقل موزونة تنقبل هالسنة غالباً حول <span class="num">${f2(m.central)}</span>.`),
+    pt("shield", `<b>للأمان:</b> <span class="num">${safe}</span> أو أكثر. أعلى من 95% من نتائج المحاكاة، بس مو ضمان.`),
+    pt("trend", `<b>موزونتك:</b> فوق <span class="num">${safe}</span> مريح. بين <span class="num">${f2(m.central)}</span> و<span class="num">${safe}</span> جيدة. تحت <span class="num">${f2(m.lower)}</span> صعب، فخل معه بدائل.`),
+    pt("gear", `<b>ليش يرتفع؟</b> كان <span class="num">${f2(m.c26)}</span> السنة الماضية، والمتقدمين هالسنة درجاتهم في اختبار الجامعة أعلى.`),
     pt("warn", `<b>انتبه:</b> ${risk}`),
-    pt("dice", `جرّب موزونتك في مختبر الاحتمالات تحت، وشوف فرصتك في ${fmtInt(100000)} محاكاة.`),
   ].join("");
 }
 
