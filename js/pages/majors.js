@@ -44,6 +44,9 @@ export function renderMajors(app, hash) {
     </details>
     ${footer()}
     <a class="fpill" id="fpill" href="#/list" hidden>${ICON.list}<span>رغباتك</span><b class="num" id="fpN">0</b><span class="fp-go">رتّبها${ICON.next}</span></a>`;
+  // the floating pill lives on the page body: the app column contains its own layout, which would pin it inside the column
+  const fp = $("#fpill");
+  if (fp) { document.body.appendChild(fp); onLeave(() => fp.remove()); }
   wireMajors(view);
   wireMatrix();
   paintScoreLine();

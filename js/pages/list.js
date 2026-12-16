@@ -1,7 +1,8 @@
-// Preference simulator: order your majors as in the application portal (add with +, drag to order, up to 30), see live
-// where the sort would stop for you, then pour the admission machine, where every dot is one simulated season.
-import { S, listen, setList, onLeave } from "../state.js";
-import { openScoreSheet, summaryText } from "../score.js";
+// Preference simulator, step by step like the application portal: your score, your ordered choices (add with +, drag
+// to order, up to 30), then where you would likely be admitted (the admission machine: every dot is one simulated
+// season). A first-visit question picks the display: with admission odds, or a plain ordering like the portal.
+import { S, listen, setList, onLeave, store } from "../state.js";
+import { mountStudio, summaryText } from "../score.js";
 import { $, $$, esc, gl, STAR, ICON, chanceSorted, toast, shareLink, footer, dcode, CLS, flip, REDUCED, smoothDetails, setNum } from "../ui.js";
 import { classify } from "../stats.js";
 import { landing } from "../sim.js";
@@ -23,7 +24,7 @@ const I = {
   info: sv(`<circle cx="12" cy="12" r="9.5" fill="#FFFDF8" stroke="#293B36" stroke-width="2"/><path d="M12 11v6" stroke="#293B36" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.4" fill="#293B36"/>`),
 };
 
-let shared = null, drag = null, clearArm = 0, pendingPop = null;
+let shared = null, drag = null, clearArm = 0, pendingPop = null, step = null, tab = "avail", studio = null;
 const byCode = (c) => S.D.majors.find((m) => m.code === c);
 const idxOf = (c) => S.D.majors.findIndex((m) => m.code === c);
 const codes = () => (shared ? shared.codes : S.list);
@@ -34,45 +35,64 @@ const pct = (p) => (p >= 0.995 ? "99+%" : p < 0.005 ? "<1%" : Math.round(p * 100
 const iso = (t) => `\u2066${t}\u2069`;
 const buzz = (pattern) => { try { navigator.vibrate?.(pattern); } catch { /* no haptics here */ } };
 const countTxt = (n) => (n === 1 ? "تخصص واحد" : n === 2 ? "تخصصين" : `${n} تخصصات`);
+// display: "odds" (chances and the machine) or "plain" (ordering only, like the portal)
+const mode = () => store.get("listMode", null) || "odds";
+const odds = () => mode() === "odds";
+const STEPS = () => (odds() ? [["score", "موزونتك"], ["picks", "رغباتك"], ["admit", "القبول"]] : [["picks", "رغباتك"], ["review", "المراجعة"]]);
+let lastStep = null;
 
 export function renderList(app, hash) {
   shared = parseShared(hash);
-  pendingPop = null; mc = null; poured = false; pouring = false; wif = null; laneN = 0;
+  pendingPop = null; mc = null; poured = false; pouring = false; wif = null; laneN = 0; studio = null;
+  const steps = STEPS(), ids = steps.map(([id]) => id);
+  step = ids.includes(lastStep) ? lastStep : odds() && score() == null ? "score" : "picks";
+  tab = shared || codes().length ? "mine" : "avail";
   app.innerHTML = `
-    ${shared ? `<div class="banner reveal" id="shBanner">${ICON.list}<p>قائمة مشتركة${shared.s != null ? ` · موزونة <b class="num">${shared.s.toFixed(2)}</b>` : ""}</p>
+    ${shared ? `<div class="banner reveal" id="shBanner">${ICON.list}<p>قائمة مشتركة${shared.s != null && odds() ? ` · موزونة <b class="num">${shared.s.toFixed(2)}</b>` : ""}</p>
       <button class="btn sm" id="saveShared">احفظها كقائمتي</button><a class="chip" href="#/list">قائمتي</a></div>` : ""}
     <section class="card ps reveal" id="ps">
-      <div class="head">${STAR}${gl("psim", "", "محاكي الرغبات والقبول")}<span class="tag-unoff">محاكاة</span></div>
-      <nav class="steps" id="steps" aria-label="خطوات المحاكاة">
-        <button type="button" data-s="1"><span>1. موزونتك</span></button>
-        <button type="button" data-s="2"><span>2. رغباتك</span></button>
-        <button type="button" data-s="3"><span>3. القبول</span></button>
-      </nav>
-      <div class="ps-score" id="psScore"></div>
-      <div class="ps-cols${shared ? " solo" : ""}">
-        ${shared ? "" : `<div class="ps-col" id="availCol">
-          <div class="ps-ch">${gl("avail", "", "التخصصات المتاحة")}<span class="ps-cnt" id="avN"></span></div>
-          <label class="ps-search">${ICON.search}<input id="avQ" type="search" placeholder="ابحث" autocomplete="off" aria-label="ابحث في التخصصات المتاحة"></label>
-          <ul class="plist avail" id="avail" aria-label="التخصصات المتاحة"></ul>
-        </div>`}
-        <div class="ps-col" id="picksCol">
-          <div class="ps-ch">${gl("picks", "", "اختياراتك")}<span class="ps-cnt" id="pkN"></span><span class="ps-leg" id="pkLeg" hidden>وين يوقف الفرز</span></div>
-          <div class="ps-alert" id="pkMax" hidden>${I.bell}<span>الحد ${MAX} تخصص</span></div>
-          <ol class="plist picks" id="picks" aria-label="اختياراتك مرتبة حسب الرغبة"></ol>
-          <div class="ps-empty" id="pkEmpty" hidden>اضغط <i class="mini-plus">${I.plus}</i> وأضف رغباتك، واسحب <i class="mini-move">${I.move}</i> للترتيب</div>
-          <div class="ps-acts" id="pkActs">
-            ${shared ? "" : `<button type="button" class="chip" id="aShare">${ICON.share}<span>شارك</span></button>`}
-            <button type="button" class="chip" id="aShot">${I.camera}<span>صورة</span></button>
-            <button type="button" class="chip" id="aCopy">${I.copy}<span>نسخ</span></button>
-            ${shared ? "" : `<button type="button" class="chip ghost" id="aClear">${I.trash}<span>امسح</span></button>
-            <span class="saved" id="saved">${I.check}<span>محفوظة</span></span>`}
+      <div class="head">${STAR}${gl("psim", "", "محاكي الرغبات والقبول")}
+        <div class="seg mode-sw" id="modeSw" role="group" aria-label="طريقة العرض"><button type="button" data-m="odds" class="${odds() ? "on" : ""}">مع النسب</button><button type="button" data-m="plain" class="${odds() ? "" : "on"}">بدون</button></div></div>
+      <nav class="steps" id="steps" aria-label="الخطوات">${steps.map(([id, t], k) => `<button type="button" data-s="${id}"><span>${k + 1}. ${t}</span></button>`).join("")}</nav>
+      <div class="panes" id="panes">
+        ${odds() ? `<div class="pane" data-p="score">
+          <div class="pane-h">${gl("s_score", "", "موزونتك")}</div>
+          ${shared && shared.s != null ? `<div class="ps-score"><span class="pss-l">موزونة صاحب القائمة</span><b class="num">${shared.s.toFixed(2)}</b></div>` : `<div id="psStudio"></div>`}
+        </div>` : ""}
+        <div class="pane" data-p="picks">
+          ${shared ? "" : `<div class="ptabs" id="ptabs" role="tablist">
+            <button type="button" role="tab" data-t="avail"><span>التخصصات<i class="tl-x"> المتاحة</i></span><b class="num" id="avN"></b></button>
+            <button type="button" role="tab" data-t="mine"><span>اختياراتك</span><b class="num" id="pkN"></b></button>
+            <i class="ptabs-pill" aria-hidden="true"></i></div>`}
+          ${shared ? "" : `<div class="tpane" data-t="avail">
+            <label class="ps-search">${ICON.search}<input id="avQ" type="search" placeholder="ابحث" autocomplete="off" aria-label="ابحث في التخصصات المتاحة"></label>
+            <ul class="plist avail" id="avail" aria-label="التخصصات المتاحة"></ul>
+          </div>`}
+          <div class="tpane" data-t="mine" id="picksCol">
+            ${odds() ? `<p class="ps-leg-row" id="pkLegRow" hidden><span class="ps-leg">النسبة = وين يوقف الفرز</span></p>` : ""}
+            <div class="ps-alert" id="pkMax" hidden>${I.bell}<span>الحد ${MAX} تخصص</span></div>
+            <ol class="plist picks" id="picks" aria-label="اختياراتك مرتبة حسب الرغبة"></ol>
+            <div class="ps-empty" id="pkEmpty" hidden><span>قائمتك فاضية</span><button type="button" class="btn sm" id="goAvail">${I.plus}<span>أضف من المتاحة</span></button></div>
+            <div class="ps-acts" id="pkActs">
+              ${shared ? "" : `<button type="button" class="chip" id="aShare">${ICON.share}<span>شارك</span></button>`}
+              <button type="button" class="chip" id="aShot">${I.camera}<span>صورة</span></button>
+              <button type="button" class="chip" id="aCopy">${I.copy}<span>نسخ</span></button>
+              ${shared ? "" : `<button type="button" class="chip ghost" id="aClear">${I.trash}<span>امسح</span></button>
+              <span class="saved" id="saved">${I.check}<span>محفوظة</span></span>`}
+            </div>
           </div>
         </div>
+        ${odds() ? `<div class="pane" data-p="admit" id="psRes">
+          <div class="pane-h">${gl("s_admit", "", "وين تنقبل؟")}<span class="tag-unoff">محاكاة</span></div>
+          <div id="resBody"></div>
+        </div>` : `<div class="pane" data-p="review">
+          <div class="pane-h">${gl("review", "", "رغباتك جاهزة")}</div>
+          <ol class="rv" id="rvList"></ol>
+          <div class="ps-acts rv-acts">${shared ? "" : `<button type="button" class="chip" id="rShare">${ICON.share}<span>شارك</span></button>`}<button type="button" class="chip" id="rShot">${I.camera}<span>صورة</span></button><button type="button" class="chip" id="rCopy">${I.copy}<span>نسخ</span></button></div>
+          <button type="button" class="btn ghost sm rv-odds" id="toOdds">${ICON.target}<span>شوف احتمال قبولك</span></button>
+        </div>`}
       </div>
-    </section>
-    <section class="card reveal ps-res" id="psRes">
-      <div class="head">${STAR}${gl("result", "", "نتيجة المحاكاة")}</div>
-      <div id="resBody"></div>
+      <div class="pnav" id="pnav"><button type="button" class="btn ghost" id="pPrev">${ICON.next}<span>السابق</span></button><button type="button" class="btn" id="pNext"><span></span>${ICON.next}</button></div>
     </section>
     ${footer()}`;
 
@@ -89,17 +109,21 @@ export function renderList(app, hash) {
       location.hash = "#/list";
     };
   }
-  paintScoreBox();
+  if ($("#psStudio")) { studio = mountStudio($("#psStudio"), { variant: "sheet" }); }
+  wireModeSwitch();
   wireSteps();
+  wireTabs();
   if (!shared) wirePicker();
   wireActions();
+  showStep(step, 0);
+  setTab(tab, false);
   paintAll(true);
   listen("list", () => { paintAll(false); flashSaved(); });
-  listen("score", () => { wif = null; paintScoreBox(); paintAll(false); });
+  listen("score", () => { wif = null; paintAll(false); });
   listen("home", () => { paintChips(); paintResult(); });
-  onLeave(() => { endDrag(true); mc?.destroy(); mc = null; });
+  onLeave(() => { endDrag(true); mc?.destroy(); mc = null; studio?.destroy(); studio = null; lastStep = step; });
+  if (!shared && store.get("listMode", null) == null) setTimeout(askMode, REDUCED ? 0 : 450);
 }
-
 function parseShared(hash) {
   const q = hash.split("?")[1];
   if (!q) return null;
@@ -110,38 +134,148 @@ function parseShared(hash) {
   return { codes: uniq, s: s >= 60 && s <= 100 ? s : null };
 }
 
-/* ------------------------------------------------------------------ step 1: score (entered once, shared by every page) */
-function paintScoreBox() {
-  const el = $("#psScore"), s = score();
-  if (!el) return;
-  if (shared && shared.s != null) { el.innerHTML = `<span class="pss-l">موزونة صاحب القائمة</span><b class="num">${shared.s.toFixed(2)}</b>`; return; }
-  el.innerHTML = s == null
-    ? `<button type="button" class="btn" id="psEdit">${ICON.edit}<span>أدخل موزونتك</span></button>`
-    : `<span class="pss-l">موزونتك</span><b class="num">${s.toFixed(2)}</b><span class="small">${esc(summaryText())}</span><button type="button" class="btn ghost sm" id="psEdit">${ICON.edit}<span>عدّل</span></button>`;
-  $("#psEdit").onclick = () => openScoreSheet();
-}
-
-/* ------------------------------------------------------------------ steps bar */
-function wireSteps() {
-  $("#steps").onclick = (e) => {
-    const b = e.target.closest("button[data-s]");
-    if (!b) return;
-    const s = b.dataset.s, beh = REDUCED ? "auto" : "smooth";
-    if (s === "1") { $("#psScore").scrollIntoView({ behavior: beh, block: "center" }); if (!(shared && shared.s != null)) setTimeout(() => openScoreSheet(), 300); }
-    if (s === "2") $(shared ? "#picksCol" : ".ps-cols").scrollIntoView({ behavior: beh, block: "start" });
-    if (s === "3") { $("#psRes").scrollIntoView({ behavior: beh, block: "start" }); if (canRun() && !poured) setTimeout(runSort, 500); }
+/* ------------------------------------------------------------------ the display question (same look as the first question of the site) */
+function askMode() {
+  if (document.querySelector(".modal")) return;
+  const m = document.createElement("div");
+  m.className = "modal";
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="طريقة العرض">
+      ${gl("mode", "in", "كيف تشوف رغباتك؟")}
+      <div class="who">
+        <button data-m="odds" class="on">${ICON.target}مع احتمال القبول<span>نسبة لكل رغبة، ووين تنقبل</span></button>
+        <button data-m="plain">${ICON.list}بدون احتمالات<span>ترتيب فقط، مثل بوابة الجامعة</span></button>
+      </div></div>`;
+  document.body.appendChild(m);
+  const pick = (v) => {
+    document.removeEventListener("keydown", onKey);
+    const changed = v !== mode();
+    store.set("listMode", v);
+    m.style.transition = "opacity .3s ease"; m.style.opacity = "0";
+    setTimeout(() => { m.remove(); if (changed) rerender(); paintSteps(); }, REDUCED ? 0 : 300);
   };
+  const onKey = (e) => { if (e.key === "Escape") pick(mode()); };
+  document.addEventListener("keydown", onKey);
+  m.addEventListener("click", (e) => { if (e.target === m) pick(mode()); });
+  m.querySelectorAll("button").forEach((b) => b.onclick = () => pick(b.dataset.m));
+  setTimeout(() => m.querySelector("button.on")?.focus(), 300);
 }
-function paintSteps() {
-  const done = [score() != null, codes().length > 0, poured];
-  const active = done.indexOf(false) === -1 ? 2 : done.indexOf(false);
-  $$("#steps button").forEach((b, k) => {
-    b.classList.toggle("done", done[k] && k !== active);
-    b.classList.toggle("on", k === active);
-    if (k === active) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+// redraw this page in the other display (the router handles the transition)
+function rerender() { lastStep = step === "admit" || step === "review" ? "picks" : step; window.dispatchEvent(new HashChangeEvent("hashchange")); }
+function wireModeSwitch() {
+  $$("#modeSw button").forEach((b) => b.onclick = () => {
+    if (b.dataset.m === mode()) return;
+    store.set("listMode", b.dataset.m);
+    toast(b.dataset.m === "odds" ? "صارت تظهر النسب" : "صار الترتيب بدون نسب");
+    rerender();
   });
 }
 
+/* ------------------------------------------------------------------ steps: one pane at a time, like the portal */
+function canEnter(id) {
+  if (id === "score" || id === "picks") return true;
+  if (!codes().length) return "أضف رغبة وحدة على الأقل";
+  if (id === "admit" && score() == null) return "أدخل موزونتك أول";
+  return true;
+}
+function showStep(id, dir) {
+  const ids = STEPS().map(([s]) => s);
+  if (!ids.includes(id)) id = ids[0];
+  const ok = canEnter(id);
+  if (ok !== true) { nudge(ok); return false; }
+  const from = step, panes = $$("#panes .pane"), next = panes.find((p) => p.dataset.p === id), prev = panes.find((p) => p.dataset.p === from);
+  step = id;
+  panes.forEach((p) => { p.hidden = p !== next && !(dir && p === prev); });
+  if (dir && prev && prev !== next && !REDUCED) {
+    // forward moves leftwards in Arabic: the new pane comes in from the left, the old one leaves to the right
+    const s = dir > 0 ? -1 : 1;
+    prev.style.position = "absolute"; prev.style.inset = "0 0 auto 0";
+    prev.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${-s * 40}px)` }], { duration: 260, easing: "ease-in" }).onfinish = () => { prev.hidden = true; prev.style.position = ""; prev.style.inset = ""; };
+    next.animate([{ opacity: 0, transform: `translateX(${s * 48}px)` }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.22,1,.36,1)" });
+  } else if (prev && prev !== next) prev.hidden = true;
+  if (dir) {
+    const top = $("#ps").getBoundingClientRect().top + scrollY - 76;
+    if (scrollY > top) window.scrollTo({ top, behavior: REDUCED ? "auto" : "smooth" });
+  }
+  paintSteps();
+  if (id === "picks") requestAnimationFrame(() => setTab(tab, false));
+  if (id === "admit") { paintResult(); if (canRun() && !poured && !pouring) setTimeout(() => runSort(), REDUCED ? 0 : 520); }
+  if (id === "review") paintReview(true);
+  if (id === "score") setTimeout(() => studio?.focus(), 450);
+  return true;
+}
+function go(delta) {
+  const ids = STEPS().map(([s]) => s), k = ids.indexOf(step) + delta;
+  if (k < 0 || k >= ids.length) return;
+  if (delta > 0 && step === "score" && score() == null) { nudge("أدخل موزونتك أول"); return; }
+  showStep(ids[k], delta);
+}
+function nudge(msg) {
+  toast(msg);
+  const b = $("#pNext");
+  if (b && !REDUCED) b.animate([{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "translateX(0)" }], { duration: 300 });
+}
+function wireSteps() {
+  $("#steps").onclick = (e) => {
+    const b = e.target.closest("button[data-s]");
+    if (!b || b.dataset.s === step) return;
+    const ids = STEPS().map(([s]) => s);
+    showStep(b.dataset.s, Math.sign(ids.indexOf(b.dataset.s) - ids.indexOf(step)));
+  };
+  $("#pPrev").onclick = () => go(-1);
+  $("#pNext").onclick = () => go(1);
+}
+function paintSteps() {
+  const ids = STEPS().map(([s]) => s), k = ids.indexOf(step);
+  const done = { score: score() != null, picks: codes().length > 0, admit: poured, review: false };
+  $$("#steps button").forEach((b) => {
+    const id = b.dataset.s, on = id === step;
+    b.classList.toggle("on", on);
+    b.classList.toggle("done", !on && !!done[id]);
+    if (on) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+  });
+  const prev = $("#pPrev"), next = $("#pNext");
+  if (!prev || !next) return;
+  prev.hidden = k <= 0;
+  const last = k >= ids.length - 1;
+  next.hidden = last;
+  const label = { score: "التالي: رغباتك", picks: odds() ? "شغّل الفرز" : "راجع رغباتك" }[step] || "التالي";
+  $("span", next).textContent = label;
+  next.classList.toggle("dim", (step === "score" && score() == null) || (step === "picks" && !codes().length));
+  $("#pnav").classList.toggle("solo", prev.hidden || next.hidden);
+}
+
+/* ------------------------------------------------------------------ tabs inside "your choices": available / mine */
+function wireTabs() {
+  $("#ptabs")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-t]"); if (b) setTab(b.dataset.t, true); });
+  $("#goAvail")?.addEventListener("click", () => setTab("avail", true));
+}
+function setTab(t, animate) {
+  if (shared) t = "mine";
+  tab = t;
+  $$("#ptabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.t === t));
+  $$("#panes .tpane").forEach((p) => { p.hidden = p.dataset.t !== t; });
+  const on = $(`#ptabs button[data-t="${t}"]`), pill = $("#ptabs .ptabs-pill");
+  if (on && pill) {
+    if (!animate) pill.style.transition = "none";
+    pill.style.width = on.offsetWidth + "px";
+    pill.style.transform = `translateX(${on.offsetLeft}px)`;
+    if (!animate) { void pill.offsetWidth; pill.style.transition = ""; }
+  }
+  const pane = $(`#panes .tpane[data-t="${t}"]`);
+  if (animate && pane && !REDUCED) pane.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "cubic-bezier(.22,1,.36,1)" });
+  if (t === "mine") requestAnimationFrame(() => paintChips());
+}
+addEventListener("resize", () => { if ($("#ptabs")) setTab(tab, false); });
+
+/* ------------------------------------------------------------------ the plain review (portal-style, no odds) */
+function paintReview(animate) {
+  const ol = $("#rvList");
+  if (!ol) return;
+  ol.innerHTML = codes().map((c, k) => { const m = byCode(c); return `<li style="--i:${k}"><b class="rv-n num">${k + 1}</b><span class="rv-nm">${esc(m.name)}</span><b class="rv-c">${esc(dcode(m))}</b></li>`; }).join("");
+  ol.classList.toggle("enter", !!animate && !REDUCED);
+  const st = $("#panes .pane[data-p=review]");
+  if (st && animate && !REDUCED) { st.classList.remove("stamped"); void st.offsetWidth; st.classList.add("stamped"); }
+}
 /* ------------------------------------------------------------------ step 2: picker */
 function availItems() {
   const q = norm($("#avQ")?.value || ""), picked = new Set(codes());
@@ -151,7 +285,7 @@ function availRow(m) {
   const li = document.createElement("li");
   li.className = "av";
   li.dataset.code = m.code;
-  li.innerHTML = `<span class="av-nm">${esc(m.name)}</span><b class="av-code">${esc(dcode(m))}</b><b class="av-pc num" hidden></b>
+  li.innerHTML = `<span class="av-nm">${esc(m.name)}</span><b class="av-code">${esc(dcode(m))}</b>${odds() ? `<b class="av-pc num" hidden></b>` : ""}
     <button type="button" class="av-add" aria-label="أضف ${esc(m.name)}">${I.plus}</button>`;
   return li;
 }
@@ -168,14 +302,15 @@ function paintAvail(animate) {
   };
   if (animate) flip(ul, render, 360); else render();
   $$(".av-add", ul).forEach((b) => (b.disabled = full));
-  $("#avN").textContent = items.length ? `${items.length}` : "";
+  const avN = $("#avN");
+  if (avN) avN.textContent = items.length ? `${items.length}` : "";
   paintDots();
 }
 function paintDots() {
-  const s = score();
+  const s = odds() ? score() : null;
   $$("#avail .av").forEach((li) => {
     const pc = $(".av-pc", li), m = byCode(li.dataset.code);
-    if (s == null) { pc.hidden = true; li.title = ""; return; }
+    if (s == null || !pc) { if (pc) pc.hidden = true; li.title = ""; return; }
     const c = chance(m.code, s), cls = classify(m, s);
     pc.hidden = c == null;
     pc.className = "av-pc num cls-" + cls;
@@ -209,7 +344,8 @@ function paintPicks(animate, popCode) {
     have.forEach((li) => li.remove());
   };
   if (animate) flip(ol, render, 420); else render();
-  $("#pkN").textContent = list.length ? countTxt(list.length) : "";
+  const pkN = $("#pkN");
+  if (pkN) { if (pkN.textContent !== String(list.length) && !REDUCED && pkN.textContent !== "") { pkN.classList.remove("bump"); void pkN.offsetWidth; pkN.classList.add("bump"); } pkN.textContent = list.length ? `${list.length}` : "0"; }
   $("#pkEmpty").hidden = list.length > 0;
   ol.hidden = !list.length;
   $("#pkMax").hidden = list.length < MAX;
@@ -218,7 +354,7 @@ function paintPicks(animate, popCode) {
 }
 // each row: colour = the major on its own (strong / borderline / hard); number and bar = how often the sort stops here
 function paintChips() {
-  const s = score(), list = codes(), land = s != null ? landing(list.map(idxOf), s) : null;
+  const s = odds() ? score() : null, list = codes(), land = s != null ? landing(list.map(idxOf), s) : null;
   let best = -1;
   if (land) for (let k = 0; k < list.length; k++) if (land[k] >= 0.005 && (best < 0 || land[k] > land[best])) best = k;
   $$("#picks .pk").forEach((li) => {
@@ -232,7 +368,7 @@ function paintChips() {
     li.style.setProperty("--lp", v == null ? "0%" : (v * 100).toFixed(1) + "%");
     li.classList.toggle("lp-best", k === best);
   });
-  const leg = $("#pkLeg");
+  const leg = $("#pkLegRow");
   if (leg) leg.hidden = !(s != null && land && list.length);
   paintDots();
 }
@@ -242,7 +378,9 @@ function paintAll(first) {
   paintSteps();
   paintAvail(!first);
   paintPicks(!first, pop);
-  paintResult();
+  if (odds()) paintResult();
+  else if (step === "review") paintReview(false);
+  if (!codes().length && (step === "admit" || step === "review")) showStep("picks", -1);
 }
 
 function add(code, srcRow) {
@@ -268,8 +406,8 @@ function move(code, dir) {
 }
 // a small chip glides from the row into the list so the eye follows where it went
 function flyTo(srcRow, code) {
-  const r = srcRow.getBoundingClientRect(), ol = $("#picks");
-  const target = (ol.hidden ? $("#pkEmpty") : ol).getBoundingClientRect();
+  const r = srcRow.getBoundingClientRect(), ol = $("#picks"), tabBtn = $('#ptabs button[data-t="mine"]');
+  const target = (tab === "avail" && tabBtn ? tabBtn : ol.hidden ? $("#pkEmpty") : ol).getBoundingClientRect();
   const g = document.createElement("div");
   g.className = "fly";
   g.textContent = dcode(byCode(code));
@@ -277,7 +415,7 @@ function flyTo(srcRow, code) {
   g.style.top = r.top + r.height / 2 - 14 + "px";
   document.body.appendChild(g);
   const tx = target.left + target.width / 2 - (r.left + r.width / 2);
-  const ty = Math.max(60, Math.min(target.bottom - 20, innerHeight - 90)) - (r.top + r.height / 2);
+  const ty = (tab === "avail" ? target.top + target.height / 2 : Math.max(60, Math.min(target.bottom - 20, innerHeight - 90))) - (r.top + r.height / 2);
   g.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${tx * 0.5}px, ${ty * 0.5 - 40}px) scale(1.1)`, opacity: 1, offset: 0.5 }, { transform: `translate(${tx}px, ${ty}px) scale(.7)`, opacity: 0 }],
     { duration: 620, easing: "cubic-bezier(.5,0,.3,1)" }).onfinish = () => g.remove();
 }
@@ -302,13 +440,9 @@ function wirePicker() {
     if (e.key === "ArrowDown") { e.preventDefault(); move(code, 1); }
     if (e.key === "Delete") { e.preventDefault(); remove(code); }
   });
-  // drag: by the handle inside the list (touch and mouse); whole rows from the available list (mouse and pen)
+  // drag by the handle inside the list (touch and mouse)
   ol.addEventListener("pointerdown", (e) => { const h = e.target.closest(".pk-h"); if (h) pointerDown(e, h.closest(".pk"), "pick"); });
-  ul.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "touch" || e.target.closest(".av-add")) return;
-    const li = e.target.closest(".av");
-    if (li) pointerDown(e, li, "avail");
-  });
+
 }
 
 /* ------------------------------------------------------------------ drag and drop */
@@ -442,9 +576,14 @@ function wireActions() {
     choose("تضيف موزونتك للرابط؟", [["بدون الموزونة", () => shareLink(title, linkFor(false))], ["مع موزونتي", () => shareLink(title, linkFor(true))]]);
   };
   $("#aShot").onclick = () => snapshot();
+  // the review step offers the same actions
+  if ($("#rShare")) $("#rShare").onclick = () => $("#aShare")?.click();
+  if ($("#rShot")) $("#rShot").onclick = () => snapshot($("#rShot"));
+  if ($("#rCopy")) $("#rCopy").onclick = () => $("#aCopy")?.click();
+  if ($("#toOdds")) $("#toOdds").onclick = () => { store.set("listMode", "odds"); lastStep = "picks"; window.dispatchEvent(new HashChangeEvent("hashchange")); };
   $("#aCopy").onclick = async () => {
     if (!codes().length) return toast("أضف رغباتك أول");
-    const s = score(), land = s != null ? landing(codes().map(idxOf), s) : null;
+    const s = odds() ? score() : null, land = s != null ? landing(codes().map(idxOf), s) : null;
     const lines = codes().map((c, k) => { const m = byCode(c), p = land ? land[k] : null; return `${k + 1}. ${m.name} (${dcode(m)})${p != null ? ` — ${iso(p < 0.0005 ? "0%" : pct(p))}` : ""}`; });
     const text = ["رغباتي — محاكي KFUPMer (غير رسمي)", ...(s != null ? [`الموزونة: ${iso(s.toFixed(2))}`] : []), ...lines, "", linkFor(s != null)].join("\n");
     try { await navigator.clipboard.writeText(text); toast("انسخت القائمة ✓"); }
@@ -523,8 +662,8 @@ function paintResult() {
   if (s == null || !list.length) {
     teardown();
     box.innerHTML = `<div class="ps-need">${s == null ? `<button type="button" class="need" id="needS">${ICON.edit}<span>أدخل موزونتك</span></button>` : ""}${!list.length ? `<button type="button" class="need" id="needL">${I.plus}<span>أضف رغباتك</span></button>` : ""}</div>`;
-    $("#needS")?.addEventListener("click", () => openScoreSheet());
-    $("#needL")?.addEventListener("click", () => { $(shared ? "#picksCol" : "#availCol")?.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }); });
+    $("#needS")?.addEventListener("click", () => showStep("score", -1));
+    $("#needL")?.addEventListener("click", () => { showStep("picks", -1); setTab("avail", true); });
     paintSteps();
     return;
   }
@@ -694,7 +833,7 @@ async function snapshot(trigger) {
   try {
     const FONT = '"IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif';
     try { await Promise.all([document.fonts.load(`700 30px ${FONT}`), document.fonts.load(`400 30px ${FONT}`)]); } catch { /* falls back to a system font */ }
-    const s = score();
+    const s = odds() ? score() : null;
     const r = s != null && S.home?.joint ? outcome(s) : null;
     const W = 1080, PAD = 64, ROW = 66, n = list.length;
     const Ls = r ? lanesOf(r) : null, resH = r ? 150 + Ls.probs.length * 46 : 0;
@@ -783,7 +922,7 @@ async function snapshot(trigger) {
     rtl(); x.fillStyle = "#6E7B74"; x.font = `400 20px ${FONT}`;
     x.fillText("موقع مستقل وغير رسمي، ولا يمثل جامعة الملك فهد للبترول والمعادن. النسب تقديرية وليست ضمان قبول.", R, H - 118);
     ltr(); x.fillStyle = "#123C32"; x.font = `700 24px ${FONT}`; x.fillText(SITE, PAD + 10, H - 80);
-    rtl(); x.fillStyle = "#8A958F"; x.font = `400 20px ${FONT}`; x.fillText("الترتيب والنسب من محاكاة مونت كارلو", R, H - 80);
+    rtl(); x.fillStyle = "#8A958F"; x.font = `400 20px ${FONT}`; x.fillText(s != null ? "الترتيب والنسب من محاكاة مونت كارلو" : "ترتيب رغباتك", R, H - 80);
     const blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
     if (!blob) throw new Error("toBlob");
     const file = new File([blob], "KFUPMer-raghabati.png", { type: "image/png" });
