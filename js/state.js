@@ -38,8 +38,10 @@ export function setScore(v) {
 }
 export function setRole(r) { S.role = r; store.set("role", r); bus.emit("role", r); }
 export function inList(code) { return S.list.includes(code); }
+export const MAX_LIST = 30; // the application portal accepts up to 30 choices
 export function toggleList(code) {
   const on = !inList(code);
+  if (on && S.list.length >= MAX_LIST) return null;
   S.list = on ? [...S.list, code] : S.list.filter((c) => c !== code);
   store.set("list", S.list);
   bus.emit("list", { code, on });

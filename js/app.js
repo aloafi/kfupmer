@@ -16,7 +16,7 @@ function renderTop() {
     <a class="brand" href="#/" aria-label="KFUPMer الرئيسية"><img src="/assets/emblem.svg" alt="" width="34" height="34">${gl("brand", "wm", "KFUPMer", false)}</a>
     <nav class="dnav" aria-label="الأقسام">
       <a href="#/" data-t="home">الرئيسية</a>
-      <a href="#/list" data-t="list">رغباتي <b class="badge" data-badge></b></a>
+      <a href="#/list" data-t="list">محاكي الرغبات <b class="badge" data-badge></b></a>
       <a href="#/method" data-t="method">كيف حسبنا؟</a>
     </nav>
     <button class="chip schip" id="sChip" aria-haspopup="dialog"></button>
@@ -28,7 +28,7 @@ function renderTop() {
 function renderTabs() {
   tabs.innerHTML = `
     <a href="#/" data-t="home">${ICON.home}<span>الرئيسية</span></a>
-    <a href="#/list" data-t="list">${ICON.list}<span>رغباتي</span><b class="badge" data-badge></b></a>
+    <a href="#/list" data-t="list">${ICON.list}<span>الرغبات</span><b class="badge" data-badge></b></a>
     <a href="#/method" data-t="method">${ICON.info}<span>كيف حسبنا</span></a>
     <i class="pill" aria-hidden="true"></i>`;
 }
@@ -123,7 +123,7 @@ function route(sameView = false) {
   if (vt) document.startViewTransition(update);
   else { update(); if (!restore && !REDUCED) { app.classList.remove("enter"); void app.offsetWidth; app.classList.add("enter"); } }
   document.title = next === "major" ? `${S.D.majors.find((m) => m.code === h.slice(4).split("?")[0])?.name ?? "تخصص"} — KFUPMer` :
-    next === "list" ? "رغباتي — KFUPMer" : next === "method" ? "كيف حسبنا؟ — KFUPMer" : "KFUPMer — حدود القبول 2027";
+    next === "list" ? "محاكي الرغبات والقبول — KFUPMer" : next === "method" ? "كيف حسبنا؟ — KFUPMer" : "KFUPMer — حدود القبول 2027";
 }
 
 /* ------------------------------------------------------------------ boot */

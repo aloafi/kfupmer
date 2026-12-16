@@ -457,6 +457,7 @@ function wireMajors(view) {
 }
 function starToggle(code, btn) {
   const on = toggleList(code);
+  if (on === null) { toast(`وصلت للحد الأعلى (30 رغبة). <a href="#/list">رتّب رغباتك</a>`); return; }
   if (btn) { btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop"); }
   const m = S.D.majors.find((x) => x.code === code);
   toast(on ? `انضاف ${esc(dcode(m))} لرغباتك ⭐ <a href="#/list">افتح رغباتي</a>` : `انشال ${esc(dcode(m))} من رغباتك`);
