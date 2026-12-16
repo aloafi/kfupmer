@@ -15,7 +15,7 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 /* ------------------------------------------------------------------ shell */
 function renderTop() {
   top.innerHTML = `
-    <a class="brand" href="#/" aria-label="KFUPMer الرئيسية"><img src="/assets/emblem.svg" alt="" width="34" height="34">${gl("brand", "wm", "KFUPMer", false)}</a>
+    <a class="brand" href="#/" aria-label="KFUPMer الرئيسية"><img class="brand-logo" src="/assets/logo.png" alt="" width="126" height="40"></a>
     <nav class="dnav" aria-label="الأقسام">
       <a href="#/" data-t="home">الرئيسية</a>
       <a href="#/majors" data-t="majors">التخصصات</a>

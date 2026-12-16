@@ -8,7 +8,7 @@ import { classify } from "../stats.js";
 import { landing } from "../sim.js";
 import { createMachine, DOTS } from "../machine.js";
 const MAX = 30;
-const SITE = "kfupmer-2027.vercel.app";
+const SITE = "kfupm.site";
 const SEG = ["#123C32", "#2E5A4C", "#4F7A69", "#7D9B8B", "#A9BFB3", "#C9D6CE", "#D5B779", "#E2CB98", "#EFE2C2"];
 const sv = (b, vb = "0 0 24 24") => `<svg viewBox="${vb}" aria-hidden="true">${b}</svg>`;
 const I = {

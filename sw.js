@@ -1,7 +1,7 @@
 // Offline copy of the site. Pages, code and data always come fresh from the network when it is reachable; the saved copy
 // is used only offline. Fonts and pictures are served from the saved copy. Nothing personal is stored here: scores and lists
 // stay in the browser's own storage on this device.
-const V = "kfupmer-39d6c151b3";
+const V = "kfupmer-dec62457cf";
 const CORE = [
   "/",
   "/css/style.css",
@@ -9,8 +9,8 @@ const CORE = [
   "/manifest.webmanifest",
   "/assets/campus.svg",
   "/assets/campus-bg.svg",
-  "/assets/emblem.svg",
-  "/assets/favicon.svg",
+  "/assets/logo.png",
+  "/assets/favicon.png",
   "/assets/icon-192.png",
   "/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2",
   "/fonts/ibm-plex-sans-arabic-arabic-500-normal.woff2",
