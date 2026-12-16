@@ -19,8 +19,8 @@ export function renderHome(app) {
       <div class="hero-in">
         <div class="hero-txt">
           ${gl("hero", "t", "حدود القبول 2027")}
-          <p class="lead">توقعات أقل موزونة تنقبل في كل تخصص بالمسار الأساسي، وفرصتك أنت في كل واحد.</p>
-          <ul class="trust"><li>${S.D.majors.length} تخصص</li><li>40,000 محاكاة لكل تخصص</li><li>مستقل وغير رسمي</li></ul>
+          <p class="lead">أقل موزونة تنقبل في كل تخصص، وفرصتك فيه.</p>
+          <ul class="trust"><li>${S.D.majors.length} تخصص</li><li>40,000 محاكاة</li><li>غير رسمي</li></ul>
         </div>
         <div class="hero-score" id="scoreArea"></div>
       </div>
@@ -113,7 +113,6 @@ function emptyHTML() {
   return `
   <section class="card reveal" id="ranges">
     <div class="head">${STAR}${gl("ranges0", "", "توقعات حدود 2027")}</div>
-    <p class="sub">النطاق المتوقع لحد كل تخصص، والنقطة هي الحد الأرجح. أدخل موزونتك فوق وتشوف موقعك منها.</p>
     <div class="rc" id="rc"></div>
     <button type="button" class="btn ghost sm rc-more" id="rcMore">كل التخصصات (${S.D.majors.length})${ICON.down}</button>
   </section>`;
@@ -135,9 +134,9 @@ function resultsHTML() {
         <p class="pctl-t" id="pctT"></p>
       </div>
       <div class="tiles">
-        <a class="tile t-above" href="#/majors?f=above"><b class="num" id="nAbove">0</b><span>فرصتك قوية</span><small>موزونتك فوق نطاق الحد</small></a>
-        <a class="tile t-within" href="#/majors?f=within"><b class="num" id="nWithin">0</b><span>على الحد</span><small>موزونتك داخل النطاق</small></a>
-        <a class="tile t-below" href="#/majors?f=below"><b class="num" id="nBelow">0</b><span>صعبة</span><small>موزونتك تحت النطاق</small></a>
+        <a class="tile t-above" href="#/majors?f=above"><b class="num" id="nAbove">0</b><span>فرصتك قوية</span></a>
+        <a class="tile t-within" href="#/majors?f=within"><b class="num" id="nWithin">0</b><span>على الحد</span></a>
+        <a class="tile t-below" href="#/majors?f=below"><b class="num" id="nBelow">0</b><span>صعبة</span></a>
       </div>
     </div>
     <p class="insight" id="insight"></p>
@@ -145,14 +144,12 @@ function resultsHTML() {
 
   <section class="card reveal" id="ranges">
     <div class="head">${STAR}${gl("ranges", "", "موزونتك مقابل الحدود")}</div>
-    <p class="sub">كل شريط هو النطاق المتوقع لحد التخصص. الخط الذهبي موزونتك، والرقم على اليسار فرصتك.</p>
     <div class="rc" id="rc"></div>
     <button type="button" class="btn ghost sm rc-more" id="rcMore">كل التخصصات (${S.D.majors.length})${ICON.down}</button>
   </section>
 
   <section class="card reveal" id="best">
     <div class="head">${STAR}${gl("best", "", "أفضل خياراتك")}</div>
-    <p class="sub">مقسومة حسب فرصتك. الاهتمام أهم من الرقم، فاختر اللي يناسبك.</p>
     <div class="bgrid" id="bgrid"></div>
     <div class="best-cta"><button type="button" class="btn" id="bestAdd">${ICON.list}<span>ابدأ قائمتي بهذي الاقتراحات</span></button></div>
   </section>
@@ -161,18 +158,16 @@ function resultsHTML() {
     <div class="head">${STAR}${gl("standing", "", "كيف المنافسة هالسنة؟")}</div>
     <div class="eqt" id="eqt"></div>
     <div class="distc" id="distc"></div>
-    <p class="small">الأعمدة: توزيع المتقدمين في 2027 (من 80 وفوق). الخط: 2026. الخط الذهبي: موزونتك.</p>
     <details class="dq"><summary>${ICON.info}<span>حدود هذي الأرقام</span></summary>
       <ul>
-        <li>العينة استبيان غير رسمي (${fmtInt(S.D.n27all)} متقدم سعودي)، مو كل المتقدمين.</li>
-        <li>الموقع داخل كل فئة تقديري لأن الفئات بنقطة وحدة.</li>
-        <li>«قوية» يعني موزونتك فوق أعلى تقدير للحد، مو ضمان. و«صعبة» مو رفض.</li>
+        <li>استبيان غير رسمي (${fmtInt(S.D.n27all)} متقدم)، مو كل المتقدمين.</li>
+        <li>«قوية» مو ضمان، و«صعبة» مو رفض.</li>
       </ul>
     </details>
   </section>
 
   <section class="nextband reveal">
-    <div>${gl("nextstep", "", "الخطوة الجاية")}<p>اختر تخصصاتك ورتّبها، وشوف وين غالباً بتنقبل.</p></div>
+    <div>${gl("nextstep", "", "الخطوة الجاية")}<p>رتّب رغباتك وشوف وين تنقبل.</p></div>
     <div class="nb-acts"><a class="btn" href="#/list">محاكي الرغبات${ICON.next}</a><a class="btn ghost" href="#/majors">تصفح التخصصات</a></div>
   </section>`;
 }
@@ -285,12 +280,11 @@ function paintInsight(s) {
   if (!el) return;
   const g = groups(s);
   if (!g) { el.textContent = ""; return; }
-  const link = (x) => `<a href="#/m/${encodeURIComponent(x.m.code)}"><bdi>${esc(x.m.short)}</bdi></a> <span class="num">(${pctChip(x.c)})</span>`;
+  const link = (x) => `<a href="#/m/${encodeURIComponent(x.m.code)}"><bdi>${esc(x.m.short)}</bdi></a> <span class="num">${pctChip(x.c)}</span>`;
   const top = g.safe[0], reach = g.reach[0] || g.match[0];
-  el.innerHTML = !top && !reach ? "فرصتك ضعيفة في أغلب التخصصات بهذي الموزونة. ركّز على التخصصات الأقل حداً."
-    : !top ? `ما فيه تخصص فرصتك فيه فوق 90%. أقرب خيار: ${link(reach)}.`
-    : g.reach.length === 0 && g.match.length === 0 ? `فرصتك قوية في أغلب التخصصات. أعلاها حداً: ${link(top)}.`
-    : `أعلى تخصص فرصتك فيه عالية: ${link(top)}. وأقرب طموح: ${link(reach)}.`;
+  const chip = (k, x) => `<span class="ins"><i>${k}</i>${link(x)}</span>`;
+  el.innerHTML = !top && !reach ? `<span class="ins"><i>ركّز على</i>التخصصات الأقل حداً</span>`
+    : [top ? chip("أضمن خيار عالي", top) : "", reach ? chip("أقرب طموح", reach) : ""].join("");
 }
 
 function paintStanding(s) {

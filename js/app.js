@@ -1,5 +1,5 @@
 import { S, bus, setRole, clearScope } from "./state.js";
-import { $, $$, gl, ICON, REDUCED, observe, smoothDetails, toast } from "./ui.js";
+import { $, $$, gl, ICON, REDUCED, observe, smoothDetails, toast, startCountdown } from "./ui.js";
 import { initSim, ensureHome } from "./sim.js";
 import { openScoreSheet } from "./score.js";
 import { renderHome, onHomeResize } from "./pages/home.js";
@@ -110,6 +110,21 @@ function route(sameView = false) {
   document.title = next === "major" ? `${S.D.majors.find((m) => m.code === h.slice(4).split("?")[0])?.name ?? "تخصص"} — KFUPMer` : TITLES[next];
 }
 
+/* ------------------------------------------------------------------ steady screen: no zoom, no text selection, no context menu or dev shortcuts */
+const editable = (t) => t instanceof Element && !!t.closest("input, textarea, [contenteditable]");
+document.addEventListener("contextmenu", (e) => { if (!editable(e.target)) e.preventDefault(); });
+document.addEventListener("selectstart", (e) => { if (!editable(e.target)) e.preventDefault(); });
+document.addEventListener("dragstart", (e) => { if (!editable(e.target)) e.preventDefault(); });
+document.addEventListener("keydown", (e) => {
+  const k = (e.key || "").toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  const dev = k === "f12" || (mod && e.shiftKey && ["i", "j", "c", "k"].includes(k)) || (mod && e.altKey && ["i", "j", "c", "u"].includes(k)) || (mod && !e.shiftKey && ["u", "s"].includes(k));
+  const zoom = mod && ["+", "=", "-", "_", "0"].includes(k);
+  if (dev || zoom) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+["gesturestart", "gesturechange", "gestureend"].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+
 /* ------------------------------------------------------------------ boot */
 // the loading screen (inline in index.html) fills the tower as the data arrive and the shared run progresses
 const boot = window.__boot;
@@ -135,6 +150,7 @@ const boot = window.__boot;
   route();
   boot?.set(0.2);
   warm.then(() => boot?.done(), () => boot?.done());
+  startCountdown();
   window.addEventListener("hashchange", () => route());
   bus.on("score", updateChips);
   bus.on("list", updateChips);

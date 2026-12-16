@@ -14,7 +14,7 @@ export const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 export const dcode = (m) => (m.code === "BIOE Pre-Med" ? "Pre-Med" : m.code);
-export const DISC = "موقع مستقل وغير رسمي. التوقعات مبنية على استبيانات طلابية غير رسمية، ولا تمثل جامعة الملك فهد للبترول والمعادن ولا أي أرقام معتمدة منها.";
+export const DISC = "موقع مستقل وغير رسمي، ولا يمثل جامعة الملك فهد للبترول والمعادن. الأرقام توقعات من استبيانات طلابية، مو ضمان قبول.";
 // how a score compares with a major's forecast range, in plain words
 export const CLS = {
   above: { t: "فرصتك قوية", s: "قوية", d: "موزونتك فوق نطاق الحد", c: "above" },
@@ -187,7 +187,58 @@ export function smoothDetails(root = document) {
 }
 
 export function footer() {
-  return `<footer class="foot"><div class="disc">${DISC}</div>
-    <p class="small">الأرقام توقعات تقديرية وليست ضمان قبول ولا رفض. آخر تحديث: ديسمبر 2026 (بيانات دفعة 27 من الفترة الأولى).</p>
-    <p class="small priv-line">${ICON.lock}<span>بياناتك تنحفظ في جهازك بس. <a href="#/method?privacy">التفاصيل</a></span></p></footer>`;
+  return `${countdownHTML()}<footer class="foot"><div class="disc">${DISC}</div>
+    <p class="small priv-line">${ICON.lock}<span>بياناتك في جهازك فقط</span><a href="#/method?privacy">التفاصيل</a><span class="dotsep">·</span><span>تحديث ديسمبر 2026</span></p></footer>`;
+}
+
+/* ------------------------------------------------------------------ countdown to the primary-track application window */
+// registration (apply.kfupm.edu.sa): opens 10 Jan 2027, closes 24 Jan 2027 — Riyadh time
+const CD_OPEN = Date.parse("2027-01-10T00:00:00+03:00"), CD_CLOSE = Date.parse("2027-01-25T00:00:00+03:00");
+const CD_UNITS = [["d", "يوم"], ["h", "ساعة"], ["m", "دقيقة"], ["s", "ثانية"]];
+function cdState(now = Date.now()) {
+  if (now < CD_OPEN) return { ph: "pre", left: CD_OPEN - now, t: "باقي على فتح التقديم", d: "المسار الأساسي · يفتح 10 يناير" };
+  if (now < CD_CLOSE) return { ph: "open", left: CD_CLOSE - now, t: "التقديم مفتوح · باقي على الإغلاق", d: "المسار الأساسي · يقفل 24 يناير" };
+  return { ph: "done", left: 0, t: "انتهى التقديم على المسار الأساسي", d: "" };
+}
+function cdParts(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  return { d: Math.floor(t / 86400), h: Math.floor((t % 86400) / 3600), m: Math.floor((t % 3600) / 60), s: t % 60 };
+}
+const flapHTML = (ch) => `<span class="fd" data-v="${ch}"><span class="fd-t"><b>${ch}</b></span><span class="fd-b"><b>${ch}</b></span><span class="fd-ft"><b>${ch}</b></span><span class="fd-fb"><b>${ch}</b></span></span>`;
+export function countdownHTML() {
+  const st = cdState(), p = cdParts(st.left);
+  return `<section class="cd ph-${st.ph}" aria-label="${st.t}">
+    <div class="cd-h"><i class="cd-dot" aria-hidden="true"></i><b class="cd-t">${st.t}</b><span class="cd-d">${st.d}</span></div>
+    ${st.ph === "done" ? "" : `<div class="cd-units" dir="rtl">${CD_UNITS.map(([u, l]) => `<div class="cd-u" data-u="${u}"><div class="cd-fl" dir="ltr">${String(p[u]).padStart(2, "0").split("").map(flapHTML).join("")}</div><span>${l}</span></div>`).join("")}</div>`}
+  </section>`;
+}
+// one shared clock for every countdown on the page; digits flip only when they change
+export function startCountdown() {
+  const tick = () => {
+    const els = document.querySelectorAll(".cd");
+    if (!els.length) return;
+    const st = cdState(), p = cdParts(st.left);
+    els.forEach((el) => {
+      if (!el.classList.contains("ph-" + st.ph)) { el.outerHTML = countdownHTML(); return; }
+      CD_UNITS.forEach(([u]) => {
+        const digits = String(p[u]).padStart(2, "0").split(""), box = el.querySelector(`.cd-u[data-u="${u}"] .cd-fl`);
+        if (!box) return;
+        while (box.children.length < digits.length) box.insertAdjacentHTML("afterbegin", flapHTML("0"));
+        [...box.children].forEach((fd, k) => setFlap(fd, digits[k]));
+      });
+    });
+  };
+  const align = () => setTimeout(() => { tick(); setInterval(tick, 1000); }, 1000 - (Date.now() % 1000) + 20);
+  align();
+}
+function setFlap(fd, v) {
+  const old = fd.dataset.v;
+  if (old === v || v == null) return;
+  fd.dataset.v = v;
+  const [t, b, ft, fb] = fd.children;
+  if (REDUCED || document.hidden) { [t, b, ft, fb].forEach((e) => (e.firstChild.textContent = v)); return; }
+  t.firstChild.textContent = v; ft.firstChild.textContent = old; fb.firstChild.textContent = v; b.firstChild.textContent = old;
+  fd.classList.remove("flip"); void fd.offsetWidth; fd.classList.add("flip");
+  clearTimeout(fd._t);
+  fd._t = setTimeout(() => { b.firstChild.textContent = v; ft.firstChild.textContent = v; fd.classList.remove("flip"); }, 620);
 }

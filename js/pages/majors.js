@@ -60,7 +60,7 @@ function paintScoreLine() {
   if (!el) return;
   el.innerHTML = S.score == null
     ? `<button type="button" class="btn sm" id="msIn">${ICON.edit}<span>أدخل موزونتك</span></button><span class="small">عشان تشوف فرصتك في كل تخصص.</span>`
-    : `<span class="small">الألوان والفرص حسب موزونتك</span> <b class="num">${S.score.toFixed(2)}</b> <button type="button" class="lnk" id="msIn">عدّل</button>`;
+    : `<span class="small">موزونتك</span> <b class="num">${S.score.toFixed(2)}</b> <button type="button" class="lnk" id="msIn">عدّل</button>`;
   $("#msIn").onclick = () => openScoreSheet();
 }
 function paintPill(bump) {

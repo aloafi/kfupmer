@@ -18,7 +18,7 @@ export function renderMajor(app, code) {
   const tags = [
     `<span class="chip flat">${fieldLabel(m.code)}</span>`,
     `<span class="chip flat">ثقة التوقع ${m.fcConf === "Low" ? "منخفضة" : "متوسطة"}</span>`,
-    m.supported ? `<span class="chip flat green">مدعوم بالأدلة</span>` : `<span class="chip flat">توقع مشروط</span>`,
+    S.role === "exec" ? (m.supported ? `<span class="chip flat green">مدعوم بالأدلة</span>` : `<span class="chip flat">توقع مشروط</span>`) : "",
     m.c25 == null ? `<span class="chip flat gold">تخصص جديد</span>` : "",
     m.tilt === "up" ? `<span class="chip flat gold">يميل للأعلى</span>` : m.tilt === "down" ? `<span class="chip flat">يميل للأقل</span>` : "",
   ].join("");
@@ -49,7 +49,6 @@ export function renderMajor(app, code) {
     <section class="card reveal">
       <div class="head">${STAR}${gl("years", "", "موزونات السنوات")}</div>
       <div class="chart" id="yc"></div>
-      <p class="small">أقل موزونة بلّغ عنها طالب مقبول في استبيانات الطلاب. الشريط الذهبي = النطاق المتوقع لدفعة 27.</p>
     </section>
 
     <section class="card reveal">
@@ -60,7 +59,7 @@ export function renderMajor(app, code) {
 
     <section class="card reveal" id="lab">
       <div class="head">${STAR}${gl("lab", "", "مختبر الاحتمالات")}</div>
-      <p class="small" style="margin-top:0">اختر موزونة وظروف، وشغّل 100,000 محاكاة وشوف فرصتك تتكوّن قدامك.</p>
+      <p class="small" style="margin-top:0">شغّل 100,000 محاكاة وشوف فرصتك تتكوّن.</p>
       <div class="score" style="margin-bottom:14px">
         <button type="button" id="lMinus" aria-label="أنقص">−</button>
         <input id="lScore" type="number" inputmode="decimal" step="0.05" value="${myScore.toFixed(2)}" aria-label="الموزونة في المختبر">
@@ -82,7 +81,7 @@ export function renderMajor(app, code) {
       </details>
       <div style="margin-top:14px"><button class="btn" id="run">شغّل 100,000 محاكاة</button></div>
       <div class="stage" id="stage" aria-hidden="true"><div class="prog"><i id="progBar"></i></div><div class="dots" id="dots">${'<div class="dot"></div>'.repeat(500)}</div>
-        <div class="hint"><span>كل نقطة = 200 محاكاة<br>شغّل المختبر وشوف كم نقطة تصير ذهبية</span></div><div class="count" id="simCount"></div></div>
+        <div class="hint"><span>كل نقطة = 200 محاكاة</span></div><div class="count" id="simCount"></div></div>
       <div id="out" aria-live="polite"></div>
     </section>
 
@@ -140,7 +139,7 @@ function renderYou() {
   if (!box || !cur) return;
   const { m, i } = cur, s = S.score;
   if (s == null) {
-    box.innerHTML = `<div class="you-cta"><p><b>وش فرصتك أنت؟</b> أدخل موزونتك وتطلع لك هنا.</p>
+    box.innerHTML = `<div class="you-cta"><p><b>وش فرصتك أنت؟</b></p>
       <button type="button" class="btn" id="yIn">${ICON.edit}<span>أدخل موزونتك</span></button></div>`;
     $("#yIn").onclick = () => openScoreSheet();
     return;
@@ -148,10 +147,12 @@ function renderYou() {
   const sorted = cur.base?.sorted ?? (S.home ? S.home.cols[i] : null);
   const c = sorted ? chanceSorted(sorted, s) : null, cls = classify(m, s);
   const safe = cur.base ? +ceil4(cur.base.p95) : null;
-  const safeTxt = safe == null ? "" : s >= safe ? ` وفوق موزونة الأمان (<span class="num">${safe.toFixed(2)}</span>).` : ` وللأمان (<span class="num">${safe.toFixed(2)}</span>) تحتاج <b class="num">+${(safe - s).toFixed(2)}</b>.`;
-  const tip = cls === "above"
-    ? `موزونتك فوق أعلى تقدير للحد بـ <b class="num">+${(s - m.upper).toFixed(2)}</b>.${safeTxt}`
-    : `توصل لـ«قوية» لو تعديت <span class="num">${f2(m.upper)}</span> (تحتاج <b class="num">+${(m.upper - s).toFixed(2)}</b>).${safeTxt}`;
+  // what it takes: a few numbers, no sentences
+  const need = (to) => Math.max(0.05, Math.round((to - s + 0.05) * 100) / 100).toFixed(2);
+  const tip = [
+    cls === "above" ? `<span class="need-c ok">فوق الحد <b class="num">+${(s - m.upper).toFixed(2)}</b></span>` : `<span class="need-c">لـ«قوية» <b class="num">+${need(m.upper)}</b></span>`,
+    safe == null ? "" : s >= safe ? `<span class="need-c ok">فوق الأمان</span>` : `<span class="need-c">للأمان <b class="num">+${(safe - s).toFixed(2)}</b></span>`,
+  ].join("");
   const had = box.querySelector(".you-ring");
   if (!had) {
     box.innerHTML = `<div class="you">
@@ -183,8 +184,8 @@ function renderAlts() {
     return `<a class="alt ${cls ? "cls-" + cls : ""}" href="#/m/${encodeURIComponent(m.code)}"><span class="a-dir">${dir}</span><b>${esc(dcode(m))}</b><span class="a-nm">${esc(m.short)}</span>
       <span class="a-fc num">${f2(m.central)}</span>${c != null ? `<span class="a-pc">${pctChip(c)}</span>` : ""}</a>`;
   };
-  box.innerHTML = (up.length ? `<p class="small">حدها أعلى شوي:</p><div class="alt-row">${up.map((m) => mini(m, "أصعب")).join("")}</div>` : "") +
-    (down.length ? `<p class="small">حدها أقل شوي (فرصتك أعلى):</p><div class="alt-row">${down.map((m) => mini(m, "أسهل")).join("")}</div>` : "");
+  box.innerHTML = (up.length ? `<p class="small">أصعب شوي</p><div class="alt-row">${up.map((m) => mini(m, "أصعب")).join("")}</div>` : "") +
+    (down.length ? `<p class="small">أسهل شوي</p><div class="alt-row">${down.map((m) => mini(m, "أسهل")).join("")}</div>` : "");
 }
 
 /* ------------------------------------------------------------------ years chart */
@@ -238,6 +239,7 @@ function analysis(m, base) {
   else if (m.c25 == null) risk = "ما له تاريخ كافي، فالخطأ فيه أكبر من غيره.";
   if (m.resid != null && m.resid <= -0.5) risk += (risk ? " " : "") + `النموذج قلّل تقديره في 2026 بـ <span class="num">${Math.abs(m.resid).toFixed(2)}</span>، فلو زاد الإقبال عليه ممكن يتجاوز التوقع.`;
   if (!risk) risk = "ما فيه إشارة واضحة إنه بيطلع أعلى أو أقل من التوقع.";
+  const short = m.tilt === "up" ? "ممكن يطلع أعلى من التوقع." : m.tilt === "down" ? "ممكن ينزل شوي عن التوقع." : m.c25 == null ? "تاريخه قصير، فالخطأ فيه أكبر." : m.resid != null && m.resid <= -0.5 ? "ممكن يتجاوز التوقع لو زاد الإقبال عليه." : "ما فيه إشارة لانحراف عن التوقع.";
   const why = reasons(m);
   if (S.role === "exec") {
     const conf = m.supported ? "متوسطة، والتوقع مدعوم بالأدلة بدرجة معقولة." : `${m.fcConf === "Low" ? "منخفضة" : "متوسطة"}، والتوقع مشروط لأن ${why.join("، و")}.`;
@@ -251,11 +253,8 @@ function analysis(m, base) {
     ].join("");
   }
   return [
-    pt("target", `<b>التوقع:</b> أقل موزونة تنقبل هالسنة غالباً حول <span class="num">${f2(m.central)}</span>.`),
-    pt("shield", `<b>للأمان:</b> <span class="num">${safe}</span> أو أكثر. أعلى من 95% من نتائج المحاكاة، بس مو ضمان.`),
-    pt("trend", `<b>موزونتك:</b> فوق <span class="num">${safe}</span> مريح. بين <span class="num">${f2(m.central)}</span> و<span class="num">${safe}</span> جيدة. تحت <span class="num">${f2(m.lower)}</span> صعب، فخل معه بدائل.`),
-    pt("gear", `<b>ليش يرتفع؟</b> كان <span class="num">${f2(m.c26)}</span> السنة الماضية، والمتقدمين هالسنة درجاتهم في اختبار الجامعة أعلى.`),
-    pt("warn", `<b>انتبه:</b> ${risk}`),
+    pt("gear", `<b>ليش يرتفع؟</b> كان <span class="num">${f2(m.c26)}</span>، ومستوى المتقدمين هالسنة أعلى.`),
+    pt("warn", `<b>انتبه:</b> ${short}`),
   ].join("");
 }
 

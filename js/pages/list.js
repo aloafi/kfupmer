@@ -1,11 +1,11 @@
-// Preference simulator: the same flow as ordering majors in the application portal (add with +, drag to order,
-// up to 30), in the KFUPMer look, then a simulated sorting result from the joint Monte Carlo forecast.
+// Preference simulator: order your majors as in the application portal (add with +, drag to order, up to 30), see live
+// where the sort would stop for you, then pour the admission machine, where every dot is one simulated season.
 import { S, listen, setList, onLeave } from "../state.js";
 import { openScoreSheet, summaryText } from "../score.js";
-import { $, $$, esc, gl, STAR, ICON, chanceSorted, setNum, toast, shareLink, footer, dcode, CLS, flip, REDUCED, wait, smoothDetails } from "../ui.js";
+import { $, $$, esc, gl, STAR, ICON, chanceSorted, toast, shareLink, footer, dcode, CLS, flip, REDUCED, smoothDetails, setNum } from "../ui.js";
 import { classify } from "../stats.js";
-import { jointSim } from "../sim.js";
-
+import { landing } from "../sim.js";
+import { createMachine, DOTS } from "../machine.js";
 const MAX = 30;
 const SITE = "kfupmer-2027.vercel.app";
 const SEG = ["#123C32", "#2E5A4C", "#4F7A69", "#7D9B8B", "#A9BFB3", "#C9D6CE", "#D5B779", "#E2CB98", "#EFE2C2"];
@@ -23,7 +23,7 @@ const I = {
   info: sv(`<circle cx="12" cy="12" r="9.5" fill="#FFFDF8" stroke="#293B36" stroke-width="2"/><path d="M12 11v6" stroke="#293B36" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.4" fill="#293B36"/>`),
 };
 
-let shared = null, jobT = 0, jobN = 0, res = null, resShown = false, scanning = false, drag = null, clearArm = 0, pendingPop = null;
+let shared = null, drag = null, clearArm = 0, pendingPop = null;
 const byCode = (c) => S.D.majors.find((m) => m.code === c);
 const idxOf = (c) => S.D.majors.findIndex((m) => m.code === c);
 const codes = () => (shared ? shared.codes : S.list);
@@ -36,37 +36,35 @@ const countTxt = (n) => (n === 1 ? "تخصص واحد" : n === 2 ? "تخصصين
 
 export function renderList(app, hash) {
   shared = parseShared(hash);
-  res = null; resShown = false; scanning = false; pendingPop = null;
+  pendingPop = null; mc = null; poured = false; pouring = false; wif = null; laneN = 0;
   app.innerHTML = `
-    ${shared ? `<div class="banner reveal" id="shBanner">${ICON.list}<p>هذي قائمة رغبات مشتركة${shared.s != null ? ` بموزونة <b class="num">${shared.s.toFixed(2)}</b>` : ""}. تقدر تشوف نتيجتها أو تحفظها كقائمتك.</p>
-      <button class="btn sm" id="saveShared">احفظها كقائمتي</button><a class="chip" href="#/list">قائمتي أنا</a></div>` : ""}
+    ${shared ? `<div class="banner reveal" id="shBanner">${ICON.list}<p>قائمة مشتركة${shared.s != null ? ` · موزونة <b class="num">${shared.s.toFixed(2)}</b>` : ""}</p>
+      <button class="btn sm" id="saveShared">احفظها كقائمتي</button><a class="chip" href="#/list">قائمتي</a></div>` : ""}
     <section class="card ps reveal" id="ps">
-      <div class="head">${STAR}${gl("psim", "", "محاكي الرغبات والقبول")}</div>
-      <p class="ps-tag"><span class="tag-unoff">محاكاة غير رسمية</span>نفس طريقة ترتيب الرغبات في بوابة التقديم، والنتيجة من توقعات الموقع.</p>
+      <div class="head">${STAR}${gl("psim", "", "محاكي الرغبات والقبول")}<span class="tag-unoff">محاكاة</span></div>
       <nav class="steps" id="steps" aria-label="خطوات المحاكاة">
         <button type="button" data-s="1"><span>1. موزونتك</span></button>
-        <button type="button" data-s="2"><span class="l-long">2. اختيار التخصصات</span><span class="l-short">2. التخصصات</span></button>
-        <button type="button" data-s="3"><span class="l-long">3. نتيجة الفرز</span><span class="l-short">3. النتيجة</span></button>
+        <button type="button" data-s="2"><span>2. رغباتك</span></button>
+        <button type="button" data-s="3"><span>3. القبول</span></button>
       </nav>
       <div class="ps-score" id="psScore"></div>
-      <div class="ps-info">${I.info}<span>${shared ? "هذي القائمة للعرض فقط. احفظها كقائمتك عشان تعدّل عليها." : `رتّب التخصصات حسب رغبتك. اضغط على <i class="mini-plus">${I.plus}</i> أو اسحب التخصص لقائمتك، ورتّبها بالسحب من <i class="mini-move">${I.move}</i>.`}</span></div>
       <div class="ps-cols${shared ? " solo" : ""}">
         ${shared ? "" : `<div class="ps-col" id="availCol">
           <div class="ps-ch">${gl("avail", "", "التخصصات المتاحة")}<span class="ps-cnt" id="avN"></span></div>
-          <label class="ps-search">${ICON.search}<input id="avQ" type="search" placeholder="ابحث بالاسم أو الرمز" autocomplete="off" aria-label="ابحث في التخصصات المتاحة"></label>
+          <label class="ps-search">${ICON.search}<input id="avQ" type="search" placeholder="ابحث" autocomplete="off" aria-label="ابحث في التخصصات المتاحة"></label>
           <ul class="plist avail" id="avail" aria-label="التخصصات المتاحة"></ul>
         </div>`}
         <div class="ps-col" id="picksCol">
-          <div class="ps-ch">${gl("picks", "", "اختياراتك")}<span class="ps-cnt" id="pkN"></span></div>
-          <div class="ps-alert" id="pkMax" hidden>${I.bell}<span>وصلت للحد الأعلى من التخصصات المختارة (${MAX}).</span></div>
+          <div class="ps-ch">${gl("picks", "", "اختياراتك")}<span class="ps-cnt" id="pkN"></span><span class="ps-leg" id="pkLeg" hidden>وين يوقف الفرز</span></div>
+          <div class="ps-alert" id="pkMax" hidden>${I.bell}<span>الحد ${MAX} تخصص</span></div>
           <ol class="plist picks" id="picks" aria-label="اختياراتك مرتبة حسب الرغبة"></ol>
-          <div class="ps-empty" id="pkEmpty" hidden><b>قائمتك فاضية.</b><br>اضغط <i class="mini-plus">${I.plus}</i> على أي تخصص من التخصصات المتاحة.</div>
+          <div class="ps-empty" id="pkEmpty" hidden>اضغط <i class="mini-plus">${I.plus}</i> وأضف رغباتك، واسحب <i class="mini-move">${I.move}</i> للترتيب</div>
           <div class="ps-acts" id="pkActs">
-            ${shared ? "" : `<button type="button" class="chip" id="aShare">${ICON.share}<span>شارك الرابط</span></button>`}
-            <button type="button" class="chip" id="aShot">${I.camera}<span>صوّرها</span></button>
-            <button type="button" class="chip" id="aCopy">${I.copy}<span>انسخ</span></button>
-            ${shared ? "" : `<button type="button" class="chip ghost" id="aClear">${I.trash}<span>امسح الكل</span></button>
-            <span class="saved" id="saved">${I.check}<span>محفوظة في جهازك</span></span>`}
+            ${shared ? "" : `<button type="button" class="chip" id="aShare">${ICON.share}<span>شارك</span></button>`}
+            <button type="button" class="chip" id="aShot">${I.camera}<span>صورة</span></button>
+            <button type="button" class="chip" id="aCopy">${I.copy}<span>نسخ</span></button>
+            ${shared ? "" : `<button type="button" class="chip ghost" id="aClear">${I.trash}<span>امسح</span></button>
+            <span class="saved" id="saved">${I.check}<span>محفوظة</span></span>`}
           </div>
         </div>
       </div>
@@ -81,7 +79,7 @@ export function renderList(app, hash) {
     $("#saveShared").onclick = (e) => {
       const b = e.currentTarget;
       if (S.list.length && S.list.join() !== shared.codes.join() && !b.dataset.armed) {
-        b.dataset.armed = "1"; b.textContent = "بتنستبدل قائمتك الحالية. اضغط للتأكيد";
+        b.dataset.armed = "1"; b.textContent = "بتستبدل قائمتك؟ اضغط مرة ثانية";
         setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = "احفظها كقائمتي"; } }, 3500);
         return;
       }
@@ -96,9 +94,9 @@ export function renderList(app, hash) {
   wireActions();
   paintAll(true);
   listen("list", () => { paintAll(false); flashSaved(); });
-  listen("score", () => { paintScoreBox(); paintAll(false); });
-  listen("home", () => paintChips());
-  onLeave(() => { clearTimeout(jobT); jobN++; endDrag(true); });
+  listen("score", () => { wif = null; paintScoreBox(); paintAll(false); });
+  listen("home", () => { paintChips(); paintResult(); });
+  onLeave(() => { endDrag(true); mc?.destroy(); mc = null; });
 }
 
 function parseShared(hash) {
@@ -117,7 +115,7 @@ function paintScoreBox() {
   if (!el) return;
   if (shared && shared.s != null) { el.innerHTML = `<span class="pss-l">موزونة صاحب القائمة</span><b class="num">${shared.s.toFixed(2)}</b>`; return; }
   el.innerHTML = s == null
-    ? `<span class="pss-l">موزونتك</span><span class="small">أدخلها عشان تطلع فرصك ونتيجة الفرز</span><button type="button" class="btn sm" id="psEdit">${ICON.edit}<span>أدخل موزونتك</span></button>`
+    ? `<button type="button" class="btn" id="psEdit">${ICON.edit}<span>أدخل موزونتك</span></button>`
     : `<span class="pss-l">موزونتك</span><b class="num">${s.toFixed(2)}</b><span class="small">${esc(summaryText())}</span><button type="button" class="btn ghost sm" id="psEdit">${ICON.edit}<span>عدّل</span></button>`;
   $("#psEdit").onclick = () => openScoreSheet();
 }
@@ -130,11 +128,11 @@ function wireSteps() {
     const s = b.dataset.s, beh = REDUCED ? "auto" : "smooth";
     if (s === "1") { $("#psScore").scrollIntoView({ behavior: beh, block: "center" }); if (!(shared && shared.s != null)) setTimeout(() => openScoreSheet(), 300); }
     if (s === "2") $(shared ? "#picksCol" : ".ps-cols").scrollIntoView({ behavior: beh, block: "start" });
-    if (s === "3") { $("#psRes").scrollIntoView({ behavior: beh, block: "start" }); if (canRun() && !resShown) setTimeout(runSort, 450); }
+    if (s === "3") { $("#psRes").scrollIntoView({ behavior: beh, block: "start" }); if (canRun() && !poured) setTimeout(runSort, 500); }
   };
 }
 function paintSteps() {
-  const done = [score() != null, codes().length > 0, resShown];
+  const done = [score() != null, codes().length > 0, poured];
   const active = done.indexOf(false) === -1 ? 2 : done.indexOf(false);
   $$("#steps button").forEach((b, k) => {
     b.classList.toggle("done", done[k] && k !== active);
@@ -152,7 +150,7 @@ function availRow(m) {
   const li = document.createElement("li");
   li.className = "av";
   li.dataset.code = m.code;
-  li.innerHTML = `<span class="av-nm">${esc(m.name)}</span><b class="av-code">${esc(dcode(m))}</b><i class="av-dot" aria-hidden="true"></i>
+  li.innerHTML = `<span class="av-nm">${esc(m.name)}</span><b class="av-code">${esc(dcode(m))}</b><b class="av-pc num" hidden></b>
     <button type="button" class="av-add" aria-label="أضف ${esc(m.name)}">${I.plus}</button>`;
   return li;
 }
@@ -175,11 +173,13 @@ function paintAvail(animate) {
 function paintDots() {
   const s = score();
   $$("#avail .av").forEach((li) => {
-    const dot = $(".av-dot", li), m = byCode(li.dataset.code);
-    if (s == null) { dot.className = "av-dot"; li.title = ""; return; }
+    const pc = $(".av-pc", li), m = byCode(li.dataset.code);
+    if (s == null) { pc.hidden = true; li.title = ""; return; }
     const c = chance(m.code, s), cls = classify(m, s);
-    dot.className = "av-dot cls-" + cls;
-    li.title = c == null ? CLS[cls].t : `${CLS[cls].t} · فرصتك ${pct(c)}`;
+    pc.hidden = c == null;
+    pc.className = "av-pc num cls-" + cls;
+    pc.textContent = c == null ? "" : pct(c);
+    li.title = `${CLS[cls].t}${c == null ? "" : ` · فرصتك لو كان لوحده ${pct(c)}`}`;
   });
 }
 function pickRow(code) {
@@ -187,7 +187,7 @@ function pickRow(code) {
   li.className = "pk";
   li.dataset.code = code;
   li.innerHTML = `${shared ? `<span class="pk-h ro" aria-hidden="true"></span>` : `<button type="button" class="pk-h" aria-label="رتّب ${esc(m.name)}: اسحب، أو استخدم الأسهم">${I.move}</button>`}
-    <span class="pk-n num"></span><span class="pk-nm">${esc(m.name)}</span><b class="pk-code">${esc(dcode(m))}</b><span class="pk-pc" hidden></span>
+    <span class="pk-n num"></span><span class="pk-nm">${esc(m.name)}</span><b class="pk-code">${esc(dcode(m))}</b><i class="pk-dot" aria-hidden="true"></i><span class="pk-pc num" hidden></span>
     ${shared ? "" : `<button type="button" class="pk-rm" aria-label="احذف ${esc(m.name)}">${I.trash}</button>`}`;
   return li;
 }
@@ -215,17 +215,24 @@ function paintPicks(animate, popCode) {
   $("#pkActs").hidden = !list.length;
   paintChips();
 }
+// each row: colour = the major on its own (strong / borderline / hard); number and bar = how often the sort stops here
 function paintChips() {
-  const s = score();
+  const s = score(), list = codes(), land = s != null ? landing(list.map(idxOf), s) : null;
+  let best = -1;
+  if (land) for (let k = 0; k < list.length; k++) if (land[k] >= 0.005 && (best < 0 || land[k] > land[best])) best = k;
   $$("#picks .pk").forEach((li) => {
-    const pc = $(".pk-pc", li), m = byCode(li.dataset.code);
-    if (s == null) { pc.hidden = true; return; }
-    const c = chance(m.code, s), cls = classify(m, s);
-    pc.hidden = false;
-    pc.className = "pk-pc num cls-" + cls;
-    pc.textContent = c == null ? "…" : pct(c);
-    pc.title = `فرصتك في هذا التخصص لوحده · ${CLS[cls].t}`;
+    const pc = $(".pk-pc", li), dot = $(".pk-dot", li), m = byCode(li.dataset.code), k = list.indexOf(li.dataset.code);
+    if (s == null) { pc.hidden = true; dot.className = "pk-dot"; li.style.removeProperty("--lp"); li.classList.remove("lp-best"); return; }
+    const cls = classify(m, s), v = land && k >= 0 ? land[k] : null;
+    dot.className = "pk-dot cls-" + cls;
+    pc.hidden = v == null;
+    pc.textContent = v == null ? "" : v < 0.0005 ? "0%" : pct(v);
+    pc.title = "كم مرة يوقف الفرز عند هذي الرغبة";
+    li.style.setProperty("--lp", v == null ? "0%" : (v * 100).toFixed(1) + "%");
+    li.classList.toggle("lp-best", k === best);
   });
+  const leg = $("#pkLeg");
+  if (leg) leg.hidden = !(s != null && land && list.length);
   paintDots();
 }
 function paintAll(first) {
@@ -435,7 +442,8 @@ function wireActions() {
   $("#aShot").onclick = () => snapshot();
   $("#aCopy").onclick = async () => {
     if (!codes().length) return toast("أضف رغباتك أول");
-    const s = score(), lines = codes().map((c, k) => { const m = byCode(c), p = chance(c, s); return `${k + 1}. ${m.name} (${dcode(m)})${p != null ? ` — ${iso(pct(p))}` : ""}`; });
+    const s = score(), land = s != null ? landing(codes().map(idxOf), s) : null;
+    const lines = codes().map((c, k) => { const m = byCode(c), p = land ? land[k] : null; return `${k + 1}. ${m.name} (${dcode(m)})${p != null ? ` — ${iso(p < 0.0005 ? "0%" : pct(p))}` : ""}`; });
     const text = ["رغباتي — محاكي KFUPMer (غير رسمي)", ...(s != null ? [`الموزونة: ${iso(s.toFixed(2))}`] : []), ...lines, "", linkFor(s != null)].join("\n");
     try { await navigator.clipboard.writeText(text); toast("انسخت القائمة ✓"); }
     catch {
@@ -485,145 +493,191 @@ function choose(title, opts) {
   setTimeout(() => $("button[data-k]", bg)?.focus(), 200);
 }
 
-/* ------------------------------------------------------------------ step 3: simulated sorting result */
+/* ------------------------------------------------------------------ step 3: the admission machine */
+let mc = null, poured = false, pouring = false, wif = null, laneN = 0, raf3 = 0;
+const LANES_MAX = 12;
 const canRun = () => score() != null && codes().length > 0;
-const key = () => `${score()}|${codes().join(",")}|${S.homeOpts.comp}|${S.homeOpts.p2}`;
-async function compute() {
-  const s = score(), list = [...codes()], k0 = key();
-  const idxs = list.map(idxOf);
-  const { out, M } = await jointSim(idxs, S.homeOpts);
-  const runs = out.length / M, land = new Array(M + 1).fill(0), marg = new Array(M).fill(0);
-  for (let r = 0; r < runs; r++) {
-    let hit = -1;
-    for (let k = 0; k < M; k++) {
-      if (s >= out[r * M + k]) { marg[k]++; if (hit < 0) hit = k; }
-    }
-    land[hit < 0 ? M : hit]++;
-  }
-  const p = land.map((v) => v / runs);
-  const best = p.slice(0, M).reduce((b, v, k) => (v > p[b] ? k : b), 0);
-  return { s, list, idxs, p, marg: marg.map((v) => v / runs), atLeast: 1 - p[M], best, key: k0 };
+// where the sort stops for the current list at a given score; the last slot is "no offer"
+function outcome(s = score()) {
+  const list = [...codes()], idxs = list.map(idxOf), land = landing(idxs, s);
+  if (!land) return null;
+  const K = list.length, p = [...land];
+  let best = 0;
+  for (let k = 1; k < K; k++) if (p[k] > p[best]) best = k;
+  return { s, list, idxs, p, K, best, atLeast: 1 - p[K], none: p[K], weak: p[best] < 0.005 };
 }
+// lanes in the machine: up to 12 preferences (the rest share one lane), then "no offer"
+function lanesOf(o) {
+  if (o.K <= LANES_MAX) return { probs: o.p.slice(), head: o.K, grouped: false };
+  const head = LANES_MAX - 1, tail = o.p.slice(head, o.K).reduce((a, b) => a + b, 0);
+  return { probs: [...o.p.slice(0, head), tail, o.p[o.K]], head, grouped: true };
+}
+const laneOfPref = (o, L, k) => (k < L.head ? k : L.head);
 
 function paintResult() {
   const box = $("#resBody");
   if (!box) return;
   const s = score(), list = codes();
   if (s == null || !list.length) {
-    resShown = false; res = null;
-    box.innerHTML = `<div class="ps-need">${s == null ? "<p><b>اكتب موزونتك</b> فوق في الخطوة الأولى.</p>" : ""}${!list.length ? "<p><b>أضف رغباتك</b> ورتّبها، وبعدها شغّل الفرز.</p>" : ""}</div>`;
+    teardown();
+    box.innerHTML = `<div class="ps-need">${s == null ? `<button type="button" class="need" id="needS">${ICON.edit}<span>أدخل موزونتك</span></button>` : ""}${!list.length ? `<button type="button" class="need" id="needL">${I.plus}<span>أضف رغباتك</span></button>` : ""}</div>`;
+    $("#needS")?.addEventListener("click", () => openScoreSheet());
+    $("#needL")?.addEventListener("click", () => { $(shared ? "#picksCol" : "#availCol")?.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }); });
     paintSteps();
     return;
   }
-  if (!box.querySelector(".ps-run")) {
-    box.innerHTML = `
-      <div class="ps-run"><button type="button" class="btn" id="runSort">${I.play}<span>شغّل الفرز</span></button><p class="small" id="runTxt"></p></div>
-      <p class="small scan-cap" id="scanCap" hidden>النسبة جنب كل رغبة = احتمال إن الفرز يوقف عندها.</p>
-      <ol class="scan" id="scan" hidden></ol>
-      <div id="offer"></div>`;
-    $("#runSort").onclick = () => runSort();
-  }
-  $("#runTxt").innerHTML = `الفرز يمر على رغباتك بالترتيب، وأول رغبة حدّها أقل من موزونتك أو يساويها هي اللي تنقبل فيها. <b>${countTxt(list.length)}</b> · موزونة <span class="num">${s.toFixed(2)}</span>`;
-  if (resShown && !scanning) {
-    clearTimeout(jobT);
-    const n = ++jobN;
-    jobT = setTimeout(async () => {
-      const r = await compute();
-      if (n !== jobN || !$("#scan")) return;
-      res = r;
-      drawScan(false);
-      drawOffer(false);
-    }, 260);
-  }
-}
-async function runSort() {
-  if (!canRun() || scanning) return;
-  scanning = true;
-  const btn = $("#runSort");
-  btn.disabled = true;
-  $("span", btn).textContent = "يفرز…";
-  const n = ++jobN;
-  let r;
-  try { r = await compute(); } catch { r = null; }
-  if (!r || n !== jobN || !$("#scan")) { scanning = false; if (btn.isConnected) { btn.disabled = false; $("span", btn).textContent = "شغّل الفرز"; } return; }
-  res = r;
-  resShown = true;
+  const o = S.home?.joint ? outcome(wif ?? s) : null;
+  if (!o) { teardown(); box.innerHTML = `<div class="ps-wait"><i class="spin" aria-hidden="true"></i><span>نحسب…</span></div>`; return; }
+  const L = lanesOf(o), n = L.probs.length;
+  if (!mc || !$("#mc")) buildMachine(box);
+  const changed = n !== laneN;
+  paintLanes(o, L, poured);
+  if (changed) { laneN = n; mc.layout(); }
+  if (poured && !pouring) {
+    if (changed) mc.pour(L.probs, { fast: true }).then(() => afterPour(false)); else { mc.shift(L.probs); afterPour(false); }
+  } else if (!pouring) mc.reset();
   paintSteps();
-  $("#offer").innerHTML = "";
-  await drawScan(true);
-  if (!$("#offer")) { scanning = false; return; }
-  drawOffer(true);
-  scanning = false;
-  if (btn.isConnected) { btn.disabled = false; $("span", btn).textContent = "أعد الفرز"; }
-  if (res.key !== key()) paintResult();
 }
-async function drawScan(animate) {
-  const ol = $("#scan"), r = res, M = r.list.length;
-  ol.hidden = false;
-  $("#scanCap").hidden = false;
-  ol.innerHTML = r.list.map((c, k) => { const m = byCode(c); return `<li><span class="sn num">${k + 1}</span><span class="sm-n">${esc(m.name)} <b>${esc(dcode(m))}</b></span><span class="bar"><i></i></span><b class="pv num"></b></li>`; }).join("") +
-    `<li class="none"><span class="sn">—</span><span class="sm-n">ولا وحدة من رغباتك</span><span class="bar"><i></i></span><b class="pv num"></b></li>`;
-  const rows = $$("li", ol);
-  const fill = (k) => {
-    const li = rows[k], v = r.p[k];
-    $(".bar i", li).style.width = (v > 0.0005 ? Math.max(3, v * 100) : 0) + "%";
-    $(".pv", li).textContent = v <= 0 ? "0%" : pct(v);
-    li.classList.toggle("no", v < 0.005);
-    li.classList.toggle("best", k === r.best && k < M && v >= 0.005);
-  };
-  if (!animate || REDUCED) { rows.forEach((_, k) => fill(k)); return; }
-  const per = Math.max(90, Math.min(280, 2400 / (M + 1)));
-  if (ol.getBoundingClientRect().top > innerHeight * 0.65) ol.scrollIntoView({ behavior: "smooth", block: "center" });
-  for (let k = 0; k <= M; k++) {
-    if (!ol.isConnected) return;
-    rows.forEach((li) => li.classList.remove("cur"));
-    rows[k].classList.add("cur");
-    fill(k);
-    await wait(per);
-  }
-  rows.forEach((li) => li.classList.remove("cur"));
-}
-function drawOffer(animate) {
-  const box = $("#offer"), r = res;
-  if (!box || !r) return;
-  const M = r.list.length, s = r.s, bm = byCode(r.list[r.best]), none = r.p[M], higher = r.p.slice(0, r.best).reduce((a, b) => a + b, 0);
-  const weak = r.atLeast < 0.005, anim = animate && !REDUCED;
-  const safe = S.home ? S.D.majors.filter((m) => !r.list.includes(m.code) && chanceSorted(S.home.cols[idxOf(m.code)], s) >= 0.9).slice(0, 4) : [];
+function teardown() { mc?.destroy(); mc = null; poured = false; pouring = false; laneN = 0; }
+
+function buildMachine(box) {
   box.innerHTML = `
-    <div class="offer${anim ? " enter" : ""}">
-      <div class="offer-h">${I.bell}<span>العرض المتوقع</span><span class="tag-unoff">محاكاة</span></div>
-      <div class="offer-b">
-        ${weak ? `<p class="lead-o">بموزونتك <span class="num">${s.toFixed(2)}</span> ما ظهر لك قبول في أغلب السيناريوهات. أضف تخصصات حدها أقل في آخر قائمتك.</p>`
-        : `<p class="lead-o">الأرجح يطلع لك عرض قبول في:</p>
-           <div class="ob-row"><span class="ob">${esc(bm.name)}</span><span class="ob-meta">رغبتك رقم <b class="num">${r.best + 1}</b> · بنسبة <b class="num" id="obP">0%</b></span></div>`}
-        <div class="ofacts">
-          <div><b class="num" id="obA">0%</b><span>تنقبل في وحدة من رغباتك</span></div>
-          ${r.best > 0 && !weak ? `<div><b class="num">${pct(higher)}</b><span>في رغبة أعلى من هذي</span></div>` : ""}
-          <div class="${none >= 0.1 ? "risk" : ""}"><b class="num">${pct(none)}</b><span>ولا وحدة</span></div>
-        </div>
-        <div class="stack" id="stack" aria-hidden="true">${r.p.map((v, k) => ({ v, k })).filter((o) => o.v > 0.0005).map(({ v, k }) => `<i style="--w:${(v * 100).toFixed(2)}%;background:${k === M ? "repeating-linear-gradient(45deg,#EDEAE2 0 6px,#E0DBD0 6px 12px)" : SEG[k % SEG.length]}" title="${k === M ? "ولا وحدة" : `رغبة ${k + 1}`}: ${pct(v)}"></i>`).join("")}</div>
-        ${none >= 0.1 && safe.length ? `<div class="ps-tip">${ICON.warn}<div><b>احتمال ما يطلع لك شي ${pct(none)}.</b> أضف تخصصات أمان في آخر قائمتك، مثل:
-          <div class="tip-chips">${safe.map((m) => `<button type="button" class="chip" data-add="${esc(m.code)}">${I.plus}<span>${esc(m.short)}</span><span class="num">${pct(chanceSorted(S.home.cols[idxOf(m.code)], s))}</span></button>`).join("")}</div></div></div>` : ""}
-        <details class="opts"><summary>لو طلع لك عرض في البوابة، وش معنى الخيارات الثلاثة؟${ICON.down}</summary>
-          <div class="opt ok"><i>${I.check}</i><div><b>أوافق على التخصص</b><p>تثبّت قبولك فيه، ويبقى عندك فرصة تترقّى لرغبة أعلى في قائمتك إذا توفّر مقعد قبل بداية الدراسة.</p></div></div>
-          <div class="opt wait"><i>${I.clock}</i><div><b>لا أوافق على التخصص</b><p>ما يُعرض عليك هذا التخصص ولا اللي بعده في قائمتك، وتبقى تنتظر رغبة أعلى. هذا الخيار يقلّل فرصتك في القبول.</p></div></div>
-          <div class="opt no"><i>${ICON.x}</i><div><b>لا أريد الالتحاق هذه السنة</b><p>يتوقف طلبك نهائياً، وما تقدر تتراجع عن القرار.</p></div></div>
-          <p class="small">شرح مبسّط لخيارات البوابة الرسمية. الرسوم والمواعيد والتفاصيل الدقيقة تجدها في البوابة نفسها.</p>
-        </details>
-        <p class="small">النسب من محاكاة غير رسمية للحدود النهائية، مو نتيجة حقيقية ولا ضمان. العرض الأول في البوابة ممكن يكون أقل من هذا ويترقّى بعدين.</p>
+    <div class="mc idle" id="mc">
+      <div class="mc-top"><span class="mc-hop" aria-hidden="true"></span><span class="mc-cap">كل نقطة = نسخة منك</span><button type="button" class="chip sm mc-again" id="again" hidden>${I.play}<span>أعد</span></button></div>
+      <ol class="mc-lanes" id="mcLanes"></ol>
+      <canvas class="mc-cv" aria-hidden="true"></canvas>
+      <button type="button" class="btn mc-go" id="runSort">${I.play}<span>شغّل الفرز</span></button>
+    </div>
+    <div class="wf" id="wf" hidden>
+      <span class="wf-l">لو موزونتك</span>
+      <input type="range" id="wfIn" aria-label="جرّب موزونة ثانية">
+      <b class="wf-v num" id="wfV"></b>
+      <button type="button" class="chip sm" id="wfR" hidden>رجّع</button>
+    </div>
+    <div id="offer"></div>`;
+  mc = createMachine($("#mc"), { onCount: (k, n, fin) => { const el = $(`#mcLanes .ml[data-k="${k}"] .ml-p`); if (el && !fin) el.textContent = Math.round((n / DOTS) * 100) + "%"; } });
+  laneN = 0;
+  $("#runSort").onclick = () => runSort();
+  $("#again").onclick = () => runSort(true);
+  const inp = $("#wfIn");
+  inp.addEventListener("input", () => {
+    const v = +inp.value, s = score();
+    wif = Math.abs(v - s) < 0.001 ? null : v;
+    cancelAnimationFrame(raf3);
+    raf3 = requestAnimationFrame(liveUpdate);
+  });
+  $("#wfR").onclick = () => { wif = null; liveUpdate(); };
+}
+function paintLanes(o, L, exact) {
+  const ol = $("#mcLanes");
+  if (!ol) return;
+  const n = L.probs.length, lh = n <= 6 ? 42 : n <= 9 ? 37 : 33;
+  $("#mc").style.setProperty("--lh", lh + "px");
+  const rows = [];
+  for (let k = 0; k < n - 1; k++) {
+    if (L.grouped && k === L.head) rows.push(`<li class="ml grp" data-k="${k}"><span class="ml-l"><b class="ml-r num">+</b><span class="ml-n"><b>${L.head + 1}–${o.K}</b><small>باقي رغباتك</small></span></span><span class="ml-ch"></span><span class="ml-tr"></span><b class="ml-p num"></b></li>`);
+    else { const m = byCode(o.list[k]); rows.push(`<li class="ml" data-k="${k}"><span class="ml-l"><b class="ml-r num">${k + 1}</b><span class="ml-n"><b>${esc(dcode(m))}</b><small>${esc(m.short)}</small></span></span><span class="ml-ch"></span><span class="ml-tr"></span><b class="ml-p num"></b></li>`); }
+  }
+  rows.push(`<li class="ml none" data-k="${n - 1}"><span class="ml-l"><b class="ml-r">×</b><span class="ml-n"><b>بدون قبول</b></span></span><span class="ml-ch"></span><span class="ml-tr"></span><b class="ml-p num"></b></li>`);
+  const sig = rows.join("");
+  if (ol.dataset.sig !== sig) { ol.innerHTML = sig; ol.dataset.sig = sig; }
+  const bl = o.weak ? -1 : laneOfPref(o, L, o.best);
+  $$(".ml", ol).forEach((li, k) => {
+    const v = L.probs[k];
+    $(".ml-p", li).textContent = exact ? (v < 0.0005 ? "0%" : pct(v)) : "—";
+    li.classList.toggle("zero", exact && v < 0.005);
+    li.classList.toggle("best", exact && k === bl);
+  });
+  if (exact) mc?.highlight(bl);
+}
+async function runSort(again = false) {
+  if (!canRun() || pouring || !mc) return;
+  const o = outcome(wif ?? score());
+  if (!o) return;
+  pouring = true;
+  const L = lanesOf(o), box = $("#mc");
+  box.classList.remove("idle");
+  box.classList.add("on");
+  $("#again").hidden = true;
+  $("#offer").innerHTML = "";
+  $$("#mcLanes .ml").forEach((li) => { li.classList.remove("best", "zero"); $(".ml-p", li).textContent = "0%"; });
+  if (again) mc.reset();
+  mc.highlight(-1);
+  if (box.getBoundingClientRect().top > innerHeight * 0.5 || box.getBoundingClientRect().top < 0) box.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" });
+  await mc.pour(L.probs);
+  if (!mc) return;
+  poured = true; pouring = false;
+  afterPour(true);
+  // the list or score may have changed while dots were falling
+  paintResult();
+}
+function afterPour(anim) {
+  const s = score(), o = outcome(wif ?? s);
+  if (!o || !mc) return;
+  const L = lanesOf(o);
+  paintLanes(o, L, true);
+  $("#again").hidden = false;
+  $("#wf").hidden = false;
+  paintWhatIf();
+  drawOffer(o, anim);
+  paintSteps();
+}
+function liveUpdate() {
+  if (!mc || !poured || pouring) { paintWhatIf(); return; }
+  const o = outcome(wif ?? score());
+  if (!o) return;
+  const L = lanesOf(o);
+  if (L.probs.length !== laneN) { paintResult(); return; }
+  mc.shift(L.probs);
+  paintLanes(o, L, true);
+  drawOffer(o, false);
+  paintWhatIf();
+}
+function paintWhatIf() {
+  const w = $("#wf"), inp = $("#wfIn"), s = score();
+  if (!w || !inp || s == null) return;
+  inp.min = Math.max(50, Math.floor((s - 2) * 4) / 4);
+  inp.max = Math.min(100, Math.ceil((s + 2) * 4) / 4);
+  inp.step = 0.05;
+  if (wif == null) inp.value = s;
+  $("#wfV").textContent = (wif ?? s).toFixed(2);
+  w.classList.toggle("on", wif != null);
+  $("#wfR").hidden = wif == null;
+  const lo = +inp.min, hi = +inp.max;
+  w.style.setProperty("--wp", (((wif ?? s) - lo) / (hi - lo || 1) * 100).toFixed(1) + "%");
+}
+function drawOffer(o, anim) {
+  const box = $("#offer");
+  if (!box || !o) return;
+  const bm = byCode(o.list[o.best]), s = o.s, play = anim && !REDUCED;
+  const safe = S.home ? S.D.majors.filter((m) => !o.list.includes(m.code) && chanceSorted(S.home.cols[idxOf(m.code)], s) >= 0.9).slice(0, 4) : [];
+  box.innerHTML = `
+    <div class="of${play ? " enter" : ""}${o.weak ? " weak" : ""}">
+      <div class="of-top"><span class="of-k">${o.weak ? "النتيجة" : "الأرجح"}</span>${wif != null ? `<span class="of-what">بموزونة ${s.toFixed(2)}</span>` : ""}<span class="tag-unoff">محاكاة</span></div>
+      ${o.weak ? `<div class="of-main"><b class="of-name">ما طلع قبول في أغلب السيناريوهات</b></div>`
+      : `<div class="of-main"><span class="of-code">${esc(dcode(bm))}</span><b class="of-name">${esc(bm.name)}</b><span class="of-rank">رغبة ${o.best + 1}</span></div>`}
+      <div class="of-nums">
+        ${o.weak ? "" : `<div><b class="num" id="ofP">${pct(o.p[o.best])}</b><span>يوقف عندها</span></div>`}
+        <div><b class="num" id="ofA">${pct(o.atLeast)}</b><span>تنقبل في وحدة</span></div>
+        <div class="${o.none >= 0.1 ? "risk" : ""}"><b class="num">${o.none < 0.0005 ? "0%" : pct(o.none)}</b><span>بدون قبول</span></div>
       </div>
+      ${o.none >= 0.1 && safe.length ? `<div class="of-tip">${ICON.warn}<span>أضف أمان:</span><div class="tip-chips">${safe.map((m) => `<button type="button" class="chip sm" data-add="${esc(m.code)}">${I.plus}<span>${esc(m.short)}</span><b class="num">${pct(chanceSorted(S.home.cols[idxOf(m.code)], s))}</b></button>`).join("")}</div></div>` : ""}
+      <details class="opts"><summary>لو طلع لك عرض في البوابة${ICON.down}</summary>
+        <div class="opt ok"><i>${I.check}</i><div><b>أوافق</b><p>تثبّت مقعدك، وتبقى تنتظر رغباتك الأعلى.</p></div></div>
+        <div class="opt wait"><i>${I.clock}</i><div><b>لا أوافق</b><p>تنتظر رغبة أعلى بس. مخاطرة.</p></div></div>
+        <div class="opt no"><i>${ICON.x}</i><div><b>لا أريد الالتحاق</b><p>ينسحب طلبك نهائياً.</p></div></div>
+      </details>
+      <p class="of-note">محاكاة غير رسمية، مو نتيجة القبول.</p>
     </div>`;
   smoothDetails(box);
   $$("[data-add]", box).forEach((b) => b.onclick = () => { const c = b.dataset.add; add(c, null); toast(`انضاف ${esc(byCode(c).short)} لآخر قائمتك`); });
-  const dur = anim ? 900 : 0;
-  if (!weak) { const el = $("#obP"); el.dataset.v = "0"; setNum(el, r.p[r.best] * 100, 0, dur, (v) => Math.round(v) + "%"); }
-  const a = $("#obA");
-  a.dataset.v = "0";
-  setNum(a, r.atLeast * 100, 0, dur, (v) => (r.atLeast >= 0.995 && v >= 99.4 ? "99+%" : Math.round(v) + "%"));
-  requestAnimationFrame(() => $$("#stack i").forEach((el, j) => setTimeout(() => el.classList.add("on"), anim ? 200 + j * 70 : 0)));
-  if (anim) setTimeout(() => $(".offer", box)?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 250);
+  if (play) {
+    const p1 = $("#ofP"), p2 = $("#ofA");
+    if (p1) { p1.dataset.v = "0"; setNum(p1, o.p[o.best] * 100, 0, 900, (v) => (o.p[o.best] >= 0.995 && v >= 99.4 ? "99+%" : Math.round(v) + "%")); }
+    if (p2) { p2.dataset.v = "0"; setNum(p2, o.atLeast * 100, 0, 900, (v) => (o.atLeast >= 0.995 && v >= 99.4 ? "99+%" : Math.round(v) + "%")); }
+    setTimeout(() => $(".of", box)?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 260);
+  }
 }
-
 /* ------------------------------------------------------------------ picture of the list */
 async function snapshot() {
   const list = codes();
@@ -634,8 +688,7 @@ async function snapshot() {
     const FONT = '"IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif';
     try { await Promise.all([document.fonts.load(`700 30px ${FONT}`), document.fonts.load(`400 30px ${FONT}`)]); } catch { /* falls back to a system font */ }
     const s = score();
-    let r = res && res.key === key() ? res : null;
-    if (!r && s != null) { try { r = await compute(); } catch { r = null; } }
+    const r = s != null && S.home?.joint ? outcome(s) : null;
     const W = 1080, PAD = 64, ROW = 66, n = list.length;
     const top = 250, resH = r ? 210 : 0, H = top + n * ROW + resH + 190;
     const c = document.createElement("canvas");
@@ -664,7 +717,7 @@ async function snapshot() {
     ltr(); x.fillStyle = "#8A958F"; x.font = `400 20px ${FONT}`; x.fillText(new Date().toLocaleDateString("en-GB"), PAD + 14, 184);
     let y = top - 30;
     list.forEach((code, k) => {
-      const m = byCode(code), isBest = r && k === r.best && r.p[k] >= 0.005, rh = ROW - 10, mid = y + rh / 2;
+      const m = byCode(code), isBest = r && k === r.best && !r.weak, rh = ROW - 10, mid = y + rh / 2;
       rr(x, PAD, y, W - 2 * PAD, rh, 16);
       x.fillStyle = isBest ? "#F4E7C5" : k % 2 ? "#F7F5EE" : "#EEF3EF"; x.fill();
       if (isBest) { x.lineWidth = 3; x.strokeStyle = "#B8975A"; x.stroke(); }
@@ -678,7 +731,7 @@ async function snapshot() {
       const nw = x.measureText(m.name).width;
       ltr("right"); x.fillStyle = "#8A958F"; x.font = `700 18px ${FONT}`; x.fillText(dcode(m), R - 68 - nw, mid + 7);
       if (s != null) {
-        const p = r ? r.marg[k] : chance(code, s), cls = classify(m, s), t = p == null ? "…" : pct(p);
+        const p = r ? r.p[k] : chance(code, s), cls = classify(m, s), t = p == null ? "…" : p < 0.0005 ? "0%" : pct(p);
         ltr(); x.font = `700 22px ${FONT}`;
         const tw = x.measureText(t).width;
         rr(x, PAD + 14, y + 11, tw + 28, rh - 22, 14);
@@ -693,7 +746,7 @@ async function snapshot() {
       rr(x, PAD, y, W - 2 * PAD, resH - 30, 20); x.fillStyle = "#F7F5EE"; x.fill(); x.lineWidth = 3; x.strokeStyle = "#293B36"; x.stroke();
       const bm = byCode(r.list[r.best]);
       rtl(); x.fillStyle = "#123C32"; x.font = `700 28px ${FONT}`;
-      x.fillText(r.atLeast < 0.005 ? "النتيجة المتوقعة: ما ظهر قبول في أغلب السيناريوهات" : `النتيجة المتوقعة: ${bm.short} (رغبة ${iso(r.best + 1)}) بنسبة ${iso(pct(r.p[r.best]))}`, R - 14, y + 52);
+      x.fillText(r.weak ? "النتيجة المتوقعة: ما ظهر قبول في أغلب السيناريوهات" : `النتيجة المتوقعة: ${bm.short} (رغبة ${iso(r.best + 1)}) بنسبة ${iso(pct(r.p[r.best]))}`, R - 14, y + 52);
       x.fillStyle = "#55625C"; x.font = `400 23px ${FONT}`;
       x.fillText(`تنقبل في وحدة من رغباتك: ${iso(pct(r.atLeast))} · ولا وحدة: ${iso(pct(r.p[r.list.length]))}`, R - 14, y + 94);
       const bx = PAD + 24, bw = W - 2 * PAD - 48, by = y + 120, bh = 30;
