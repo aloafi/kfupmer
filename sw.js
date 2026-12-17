@@ -1,7 +1,7 @@
 // Offline copy of the site. Pages, code and data always come fresh from the network when it is reachable; the saved copy
 // is used only offline. Fonts and pictures are served from the saved copy. Nothing personal is stored here: scores and lists
 // stay in the browser's own storage on this device.
-const V = "kfupmer-46f7dfd8a3";
+const V = "kfupmer-9c557d0e77";
 const CORE = [
   "/",
   "/css/style.css",

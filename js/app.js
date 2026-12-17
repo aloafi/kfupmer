@@ -115,6 +115,7 @@ function route(sameView = false) {
   const restore = (next === "home" || next === "majors") && from === "major" && S.scrollMem[next] > 0 && !sameView;
   const update = () => {
     clearScope();
+    document.body.dataset.page = next; // set before drawing, so charts measure the page's own layout on a computer
     if (next === "major") renderMajor(app, h.slice(4).split("?")[0]);
     else if (next === "majors") renderMajors(app, h);
     else if (next === "list") renderList(app, h);

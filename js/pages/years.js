@@ -59,7 +59,7 @@ function row(m, i) {
     return `<span class="yr-v${k === 2 ? " fc" : ""}${cls}" role="cell"${tip}><b class="num">${f2(x)}</b></span>`;
   };
   return `<a class="yr-r" role="row" href="#/m/${encodeURIComponent(m.code)}" data-code="${esc(m.code)}" style="--i:${Math.min(i, 16)}">
-      <span class="yr-m" role="cell"><b>${esc(m.short || m.name)}</b><span class="yr-mc"><i>${esc(dcode(m))}</i>${spark(v)}</span></span>
+      <span class="yr-m" role="cell"><b><span class="yn-s">${esc(m.short || m.name)}</span><span class="yn-f">${esc(m.name)}</span></b><span class="yr-mc"><i>${esc(dcode(m))}</i>${spark(v)}</span></span>
       ${v.map(cell).join("")}</a>`;
 }
 // the trend across the three years; the forecast leg is dashed
