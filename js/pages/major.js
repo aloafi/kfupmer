@@ -212,7 +212,7 @@ function yearsChart(m, width) {
     ${pts.map((p, k) => `<g class="yfade" style="--dl:${(0.25 + (pts.length === 1 ? 0.6 : k * 1.2)).toFixed(2)}s"><circle cx="${X(p.x)}" cy="${Y(p.y)}" r="8" fill="#7D9B8B" stroke="#293B36" stroke-width="3"/><text x="${X(p.x)}" y="${Y(p.y) - 15}" font-size="15" font-weight="700" fill="#293B36" text-anchor="middle">${f2(p.y)}</text></g>`).join("")}
     <g class="yfade" style="--dl:2.1s"><circle cx="${x27}" cy="${y27}" r="10" fill="#123C32" stroke="#293B36" stroke-width="3"/>
     <text x="${x27}" y="${Y(m.upper) - 10}" font-size="16" font-weight="700" fill="#123C32" text-anchor="middle">${f2(m.central)}</text></g>
-    ${[["دفعة 25", 0], ["دفعة 26", 1], ["دفعة 27 (توقع)", 2]].map(([l, k]) => `<text x="${X(k)}" y="${H - 12}" font-size="13" fill="#293B36" text-anchor="middle" font-weight="${k === 2 ? 700 : 500}">${l}</text>`).join("")}
+    ${[["قبول 2025", 0], ["قبول 2026", 1], ["توقع 2027", 2]].map(([l, k]) => `<text x="${X(k)}" y="${H - 12}" font-size="13" fill="#293B36" text-anchor="middle" font-weight="${k === 2 ? 700 : 500}">${l}</text>`).join("")}
   </svg>`;
 }
 export function drawYears() { const el = $("#yc"); if (el && cur) el.innerHTML = yearsChart(cur.m, el.clientWidth); }
@@ -230,11 +230,11 @@ function analysis(m, base) {
   const k = S.D.kpi, d = m.central - m.c26, safe = ceil4(base.p95);
   const pt = (icon, html) => `<div class="pt">${ICON[icon]}<p>${html}</p></div>`;
   const trend = m.c25 == null
-    ? `تخصص ما عنده إلا بيانات سنة وحدة (دفعة 26: <span class="num">${f2(m.c26)}</span>)، فالتوقع فيه أقل ثقة.`
+    ? `تخصص ما عنده إلا بيانات سنة وحدة (قبول 2026: <span class="num">${f2(m.c26)}</span>)، فالتوقع فيه أقل ثقة.`
     : (() => { const dd = m.c26 - m.c25; const w = Math.abs(dd) < 0.03 ? "ثبت تقريباً" : dd < 0 ? `نزل <span class="num">${Math.abs(dd).toFixed(2)}</span>` : `ارتفع <span class="num">${dd.toFixed(2)}</span>`;
-      return `دفعة 25: <span class="num">${f2(m.c25)}</span>، ثم دفعة 26: <span class="num">${f2(m.c26)}</span> (${w}).`; })();
+      return `قبول 2025: <span class="num">${f2(m.c25)}</span>، ثم قبول 2026: <span class="num">${f2(m.c26)}</span> (${w}).`; })();
   let risk = "";
-  if (m.tilt === "up") risk = "حدود دفعة 25 تقول إنه ممكن يطلع أعلى من التوقع، لأنه نزل في 2026 أكثر من المعتاد.";
+  if (m.tilt === "up") risk = "حدود قبول 2025 تقول إنه ممكن يطلع أعلى من التوقع، لأنه نزل في 2026 أكثر من المعتاد.";
   else if (m.tilt === "down") risk = "ارتفع في 2026 عكس أغلب التخصصات، فممكن يرجع ينزل شوي عن التوقع.";
   else if (m.c25 == null) risk = "ما له تاريخ كافي، فالخطأ فيه أكبر من غيره.";
   if (m.resid != null && m.resid <= -0.5) risk += (risk ? " " : "") + `النموذج قلّل تقديره في 2026 بـ <span class="num">${Math.abs(m.resid).toFixed(2)}</span>، فلو زاد الإقبال عليه ممكن يتجاوز التوقع.`;
@@ -244,7 +244,7 @@ function analysis(m, base) {
   if (S.role === "exec") {
     const conf = m.supported ? "متوسطة، والتوقع مدعوم بالأدلة بدرجة معقولة." : `${m.fcConf === "Low" ? "منخفضة" : "متوسطة"}، والتوقع مشروط لأن ${why.join("، و")}.`;
     return [
-      pt("target", `<b>الخلاصة:</b> نتوقع أقل موزونة مقبولة في ${esc(m.name)} لدفعة 27 عند <span class="num">${f2(m.central)}</span>، ونطاقه المتوقع بين <span class="num">${f2(m.lower)}</span> و<span class="num">${f2(m.upper)}</span>. يعني ارتفاع بنحو <span class="num">${d.toFixed(2)}</span> نقطة عن دفعة 26.`),
+      pt("target", `<b>الخلاصة:</b> نتوقع أقل موزونة مقبولة في ${esc(m.name)} في قبول 2027 عند <span class="num">${f2(m.central)}</span>، ونطاقه المتوقع بين <span class="num">${f2(m.lower)}</span> و<span class="num">${f2(m.upper)}</span>. يعني ارتفاع بنحو <span class="num">${d.toFixed(2)}</span> نقطة عن قبول 2026.`),
       pt("trend", `<b>المسار:</b> ${trend}`),
       pt("gear", `<b>المحرك:</b> مستوى المتقدمين هالسنة أعلى بوضوح. متوسط اختبار الجامعة <span class="num">${Math.round(k.test27)}</span> مقابل <span class="num">${Math.round(k.test26)}</span> في الفترة الثانية السنة الماضية، والقدرات شبه ثابتة. ونسبة اللي فوق 85 بين أصحاب 80 فأكثر ارتفعت من <span class="num">${Math.round(k.share85_26)}%</span> إلى <span class="num">${Math.round(k.share85_27)}%</span>.`),
       pt("shield", `<b>الثقة:</b> ${conf}`),

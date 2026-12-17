@@ -16,7 +16,7 @@ export function renderMethod(app, hash = "") {
     [ICON.list, "استبيانات", `${fmtInt(S.D.n27all)} متقدم`],
     [ICON.target, "نسبة القبول", "من أعلى المتقدمين"],
     [ICON.dice, "40,000 محاكاة", "لكل تخصص"],
-    [ICON.chart, "الحد ونطاقه", "لدفعة 2027"],
+    [ICON.chart, "الحد ونطاقه", "لقبول 2027"],
   ];
   app.innerHTML = `
     <section class="card method reveal">

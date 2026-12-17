@@ -7,6 +7,7 @@ import { renderMajors, nameBadge, onMajorsResize } from "./pages/majors.js";
 import { renderMajor, drawYears } from "./pages/major.js";
 import { renderList } from "./pages/list.js";
 import { renderMethod } from "./pages/method.js";
+import { renderYears } from "./pages/years.js";
 import { enhanceSegs, topFx, tabsFx } from "./fx.js";
 
 const app = $("#app"), top = $("#top"), tabs = $("#tabs");
@@ -21,6 +22,7 @@ function renderTop() {
     <nav class="dnav" aria-label="الأقسام">
       <a href="#/" data-t="home">الرئيسية</a>
       <a href="#/majors" data-t="majors">التخصصات</a>
+      <a href="#/years" data-t="years">حدود الدفعات</a>
       <a href="#/list" data-t="list">محاكي الرغبات <b class="badge" data-badge></b></a>
       <a href="#/method" data-t="method">كيف حسبنا؟</a>
     </nav>
@@ -34,6 +36,7 @@ function renderTabs() {
   tabs.innerHTML = `
     <a href="#/" data-t="home">${ICON.home}<span>الرئيسية</span></a>
     <a href="#/majors" data-t="majors">${ICON.grid}<span>التخصصات</span></a>
+    <a href="#/years" data-t="years">${ICON.bars}<span>الحدود</span></a>
     <a href="#/list" data-t="list">${ICON.list}<span>الرغبات</span><b class="badge" data-badge></b></a>
     <a href="#/method" data-t="method">${ICON.info}<span>كيف حسبنا</span></a>
     <i class="pill" aria-hidden="true"></i>`;
@@ -56,11 +59,22 @@ function updateChips() {
     b.textContent = v; b.hidden = !S.list.length;
   });
 }
-function setActive(t) {
+let pillAt = null;
+function setActive(t, instant = false) {
   if (t === "major") t = "majors";
   $$("[data-t]").forEach((a) => { const on = a.dataset.t === t; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   const on = tabs.querySelector(".on"), pill = tabs.querySelector(".pill");
-  if (on && pill) { pill.style.width = on.offsetWidth + "px"; pill.style.transform = `translateX(${on.offsetLeft}px)`; pill.style.opacity = 1; }
+  if (!on || !pill) return;
+  const x = on.offsetLeft, w = on.offsetWidth, from = pillAt;
+  pill.style.width = w + "px"; pill.style.transform = `translateX(${x}px)`; pill.style.opacity = 1;
+  pillAt = { x, w };
+  if (instant || REDUCED || !from || (from.x === x && from.w === w) || !pill.animate) return;
+  const dx = x - from.x, wm = Math.max(w, from.w) + Math.abs(dx) * 0.45, cm = from.x + from.w / 2 + dx * 0.55;
+  pill.animate([
+    { transform: `translateX(${from.x}px) scaleY(1)`, width: `${from.w}px`, easing: "cubic-bezier(.45,0,.55,1)" },
+    { transform: `translateX(${cm - wm / 2}px) scaleY(.88)`, width: `${wm}px`, offset: 0.42, easing: "cubic-bezier(.2,1.4,.4,1)" },
+    { transform: `translateX(${x}px) scaleY(1)`, width: `${w}px` },
+  ], { duration: 660 });
 }
 
 // student or executive view; switching only changes how the same numbers are explained
@@ -91,10 +105,10 @@ function askRole() {
 
 /* ------------------------------------------------------------------ router */
 let current = null;
-const TITLES = { home: "KFUPMer — حدود القبول 2027", majors: "التخصصات — KFUPMer", list: "محاكي الرغبات والقبول — KFUPMer", method: "كيف حسبنا؟ — KFUPMer" };
+const TITLES = { home: "KFUPMer — حدود القبول 2027", majors: "التخصصات — KFUPMer", list: "محاكي الرغبات والقبول — KFUPMer", years: "حدود الدفعات — KFUPMer", method: "كيف حسبنا؟ — KFUPMer" };
 function route(sameView = false) {
   const h = decodeURIComponent(location.hash || "#/");
-  const next = h.startsWith("#/m/") ? "major" : h.startsWith("#/majors") ? "majors" : h.startsWith("#/list") ? "list" : h.startsWith("#/method") ? "method" : "home";
+  const next = h.startsWith("#/m/") ? "major" : h.startsWith("#/majors") ? "majors" : h.startsWith("#/list") ? "list" : h.startsWith("#/years") ? "years" : h.startsWith("#/method") ? "method" : "home";
   const from = current;
   if (from && from !== "major") S.scrollMem[from] = window.scrollY;
   if (next === "major" && !sameView) S.from = from && from !== "major" ? from : S.from;
@@ -104,6 +118,7 @@ function route(sameView = false) {
     if (next === "major") renderMajor(app, h.slice(4).split("?")[0]);
     else if (next === "majors") renderMajors(app, h);
     else if (next === "list") renderList(app, h);
+    else if (next === "years") renderYears(app);
     else if (next === "method") renderMethod(app, h);
     else renderHome(app);
     if (next === "majors" && from === "major" && S.lastMajor) nameBadge($(`.mjw[data-code="${CSS.escape(S.lastMajor)}"] .code`));
@@ -177,6 +192,6 @@ const boot = window.__boot;
     if (window.innerWidth === lastW) return;
     lastW = window.innerWidth;
     clearTimeout(rz);
-    rz = setTimeout(() => { if (current === "home") onHomeResize(); if (current === "majors") onMajorsResize(); if (current === "major") drawYears(); setActive(current); }, 200);
+    rz = setTimeout(() => { if (current === "home") onHomeResize(); if (current === "majors") onMajorsResize(); if (current === "major") drawYears(); setActive(current, true); }, 200);
   });
 })();

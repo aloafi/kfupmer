@@ -1528,3 +1528,81 @@ html { scrollbar-gutter: stable; }
 @keyframes swoosh { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .hero-h .swoosh path { animation: none !important; stroke-dashoffset: 0; } }
 @media print { .hero-h .swoosh path { stroke-dashoffset: 0; } }
+
+/* ================================================================== liquid glass tab bar
+   A frosted capsule floating over the page; the chosen tab sits in a clear glass lens with a bright rim and a faint
+   rainbow edge, which flows to the next tab (see setActive). Text stays dark for contrast. */
+.tabs { grid-template-columns: repeat(5, 1fr); height: 64px; padding: 4px; gap: 0; border: 0; border-radius: 999px; overflow: visible;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .74), rgba(250, 248, 241, .54));
+  -webkit-backdrop-filter: blur(20px) saturate(185%); backdrop-filter: blur(20px) saturate(185%);
+  box-shadow: 0 0 0 .5px rgba(41, 59, 54, .2), inset 0 1px 1px rgba(255, 255, 255, .95), inset 0 -1px 1px rgba(41, 59, 54, .05),
+    0 16px 36px -14px rgba(41, 59, 54, .42), 0 3px 8px rgba(41, 59, 54, .08); }
+.tabs::before { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 55%); }
+.tabs a { z-index: 2; justify-content: center; gap: 2px; padding: 4px 2px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #4F5F59;
+  transition: color .3s ease, transform .25s var(--out); -webkit-tap-highlight-color: transparent; }
+.tabs a svg { width: 23px; height: 23px; }
+.tabs a.on { color: var(--green); font-weight: 800; }
+.tabs a:active { transform: scale(.93); }
+.tabs a span { white-space: nowrap; }
+.tabs .pill { z-index: 1; top: -3px; bottom: -3px; border-radius: 999px; transition: opacity .3s ease;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .34));
+  -webkit-backdrop-filter: blur(3px) saturate(210%) brightness(1.05); backdrop-filter: blur(3px) saturate(210%) brightness(1.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95), inset 0 2px 2px #fff, inset 0 -6px 12px rgba(41, 59, 54, .07),
+    0 0 0 .5px rgba(41, 59, 54, .22), 0 10px 22px -8px rgba(41, 59, 54, .45); }
+/* the faint rainbow of real glass along the rim */
+.tabs .pill::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.6px; pointer-events: none; opacity: .55;
+  background: conic-gradient(from 200deg, rgba(255, 140, 190, .75), rgba(150, 200, 255, .75), rgba(150, 240, 205, .65), rgba(255, 228, 150, .65), rgba(255, 140, 190, .75));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; }
+/* and a soft highlight across its top */
+.tabs .pill::after { content: ""; position: absolute; left: 14%; right: 14%; top: 4px; height: 38%; border-radius: 999px; pointer-events: none; opacity: .8;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0)); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tabs { background: rgba(255, 253, 248, .96); } }
+
+/* ================================================================== past cutoffs, cohort by cohort */
+.yr-sub { margin: -4px 0 12px; font-size: 14px; color: var(--muted); }
+.yr-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.yr-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.yr-leg b { color: var(--char); }
+.yl { width: 12px; height: 12px; border-radius: 4px; border: 1.5px solid var(--char); }
+.yl.ok { background: #CFE3D5; }
+.yl.mid { background: var(--lgold); }
+.yr-tbl { border: 2.5px solid var(--char); border-radius: 16px; background: var(--paper); box-shadow: 3px 3px 0 var(--char); }
+.yr-h, .yr-r { display: grid; grid-template-columns: minmax(0, 1fr) 62px 62px 66px; align-items: center; }
+.yr-h { position: sticky; top: var(--top-h, 62px); z-index: 3; padding: 8px 6px 7px 4px; border-radius: 13px 13px 0 0; background: var(--green); color: var(--ivory); }
+.yr-h span { display: grid; justify-items: center; line-height: 1.3; font-size: 12.5px; font-weight: 800; }
+.yr-h span:first-child { justify-items: start; padding-inline-start: 6px; }
+.yr-h small { font-size: 10.5px; font-weight: 700; color: var(--lsage); }
+.yr-h .fc b { color: var(--gold); }
+.yr-r { padding: 7px 6px 7px 4px; border-top: 1.5px solid #E6E1D4; text-decoration: none; color: var(--char); transition: background-color .2s ease; }
+.yr-rows > .yr-r:first-child { border-top: 0; }
+.yr-rows > .yr-r:last-child { border-radius: 0 0 13px 13px; }
+.yr-r[hidden] { display: none; }
+.yr-r:hover { background: #F7F4EC; }
+.yr-r:active { background: #EFEBE0; }
+.yr-m { display: grid; gap: 1px; min-width: 0; padding-inline-start: 6px; }
+.yr-m b { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yr-mc { display: flex; align-items: center; gap: 7px; }
+.yr-mc i { font-style: normal; font-size: 10.5px; font-weight: 800; color: #4F5F59; letter-spacing: .03em; padding: 0 6px; border-radius: 6px; background: #EAF0EC; white-space: nowrap; }
+.yr-sp { width: 54px; height: 16px; flex: none; overflow: visible; }
+.yr-sp .sp-l { fill: none; stroke: var(--sage); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.yr-sp .sp-f { fill: none; stroke: #B8913F; stroke-width: 1.8; stroke-dasharray: 2.4 2.4; stroke-linecap: round; }
+.yr-sp .sp-p { fill: var(--sage); }
+.yr-sp .sp-e { fill: var(--paper); stroke: #B8913F; stroke-width: 1.6; }
+.yr-v { display: grid; justify-items: center; align-content: center; height: 36px; margin: 0 3px; border-radius: 10px; font-size: 14px; line-height: 1.2; }
+.yr-v b { font-weight: 800; }
+.yr-v.fc { background: rgba(213, 183, 121, .17); }
+.yr-v.ok { background: #DCEADF; color: var(--green); }
+.yr-v.fc.ok { background: #CFE3D5; }
+.yr-v.mid { background: var(--lgold); }
+.yr-v.none b { color: #A9A393; font-weight: 700; }
+.yr-v.none small { font-size: 9.5px; font-weight: 800; color: var(--green); line-height: 1; }
+.yr-note { margin: 10px 2px 0; font-size: 12px; color: var(--muted); }
+.yrs .empty { padding: 18px; text-align: center; color: var(--muted); }
+/* rows arrive in a quick cascade and the trend lines draw themselves */
+.yrs.reveal.in:not(.now) .yr-r { animation: yrin .5s var(--out) both; animation-delay: calc(var(--i, 0) * 28ms + .12s); }
+@keyframes yrin { from { opacity: 0; transform: translateY(8px); } }
+.yrs.reveal.in:not(.now) .yr-sp .sp-l { stroke-dasharray: 1; stroke-dashoffset: 1; animation: spdraw .7s var(--io) forwards; animation-delay: calc(var(--i, 0) * 28ms + .45s); }
+@keyframes spdraw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .yrs .yr-r, .yrs .yr-sp .sp-l { animation: none !important; stroke-dashoffset: 0; } }

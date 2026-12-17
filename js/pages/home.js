@@ -292,8 +292,8 @@ function paintStanding(s) {
   if (!eq) return;
   const e = equivalents(S.D, s), k = S.D.kpi;
   eq.innerHTML = `
-    <div class="eq"><b class="num">${e && !e.beyond ? e.y26.toFixed(2) : "—"}</b><span>تعادل موزونتك في دفعة 26</span></div>
-    <div class="eq"><b class="num">${e && !e.beyond ? (e.y25 == null || e.y25 >= 90 ? "90+" : "~" + e.y25.toFixed(2)) : "—"}</b><span>وفي دفعة 25</span></div>
+    <div class="eq"><b class="num">${e && !e.beyond ? e.y26.toFixed(2) : "—"}</b><span>تعادل موزونتك في قبول 2026</span></div>
+    <div class="eq"><b class="num">${e && !e.beyond ? (e.y25 == null || e.y25 >= 90 ? "90+" : "~" + e.y25.toFixed(2)) : "—"}</b><span>وفي قبول 2025</span></div>
     <div class="eq"><b class="num">${Math.round(k.share85_27)}%</b><span>من أصحاب 80+ فوق 85 (كانوا ${Math.round(k.share85_26)}%)</span></div>`;
   eq.title = "التعادل هنا بنفس ترتيبك بين المتقدمين، مو بنفس فرصة القبول";
   distUpdate(s);

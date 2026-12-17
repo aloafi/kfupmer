@@ -71,8 +71,11 @@ export function topFx(bar) {
     line.style.opacity = p > 0.01 ? "1" : "0";
   };
   const ask = () => { if (!raf) raf = requestAnimationFrame(upd); };
+  // sticky headers inside pages sit right under the bar
+  const tall = () => document.documentElement.style.setProperty("--top-h", Math.round(bar.getBoundingClientRect().height) + "px");
+  tall();
   window.addEventListener("scroll", ask, { passive: true });
-  window.addEventListener("resize", ask, { passive: true });
+  window.addEventListener("resize", () => { ask(); tall(); }, { passive: true });
   upd();
   return () => { ask(); setTimeout(ask, 400); };
 }
