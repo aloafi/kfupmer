@@ -7,8 +7,10 @@ import { renderMajors, nameBadge, onMajorsResize } from "./pages/majors.js";
 import { renderMajor, drawYears } from "./pages/major.js";
 import { renderList } from "./pages/list.js";
 import { renderMethod } from "./pages/method.js";
+import { enhanceSegs, topFx, tabsFx } from "./fx.js";
 
 const app = $("#app"), top = $("#top"), tabs = $("#tabs");
+let topUpd = () => {};
 S.heroSvg = fetch("/assets/campus.svg").then((r) => (r.ok ? r.text() : "")).catch(() => "");
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
@@ -36,16 +38,23 @@ function renderTabs() {
     <a href="#/method" data-t="method">${ICON.info}<span>كيف حسبنا</span></a>
     <i class="pill" aria-hidden="true"></i>`;
 }
+let lastScore;
 function updateChips() {
   const sc = $("#sChip");
   if (sc) {
+    if (lastScore !== undefined && lastScore !== S.score && !REDUCED) { sc.classList.remove("flash"); void sc.offsetWidth; sc.classList.add("flash"); }
+    lastScore = S.score;
     sc.innerHTML = S.score == null ? `${ICON.edit}<span>أدخل موزونتك</span>` : `<span class="sc-l">موزونتك</span><span class="num">${S.score.toFixed(2)}</span>${ICON.edit}`;
     sc.classList.toggle("empty", S.score == null);
     sc.setAttribute("aria-label", S.score == null ? "أدخل موزونتك" : `موزونتك ${S.score.toFixed(2)}، اضغط للتعديل`);
   }
   const rb = $("#roleBtn");
   if (rb) rb.textContent = S.role === "exec" ? "تنفيذي" : "طالب";
-  $$("[data-badge]").forEach((b) => { b.textContent = S.list.length || ""; b.hidden = !S.list.length; });
+  $$("[data-badge]").forEach((b) => {
+    const v = String(S.list.length || "");
+    if (b.textContent !== v && b.textContent !== "" && v !== "" && !REDUCED) { b.classList.remove("bpop"); void b.offsetWidth; b.classList.add("bpop"); }
+    b.textContent = v; b.hidden = !S.list.length;
+  });
 }
 function setActive(t) {
   if (t === "major") t = "majors";
@@ -102,6 +111,8 @@ function route(sameView = false) {
     setActive(next);
     observe(app, restore);
     smoothDetails(app);
+    enhanceSegs(app);
+    topUpd();
     window.scrollTo(0, restore ? S.scrollMem[next] : 0);
   };
   const vt = from && document.startViewTransition && !REDUCED;
@@ -148,6 +159,8 @@ const boot = window.__boot;
   const warm = ensureHome((p) => boot?.set(0.2 + 0.8 * p));
   renderTop();
   renderTabs();
+  topUpd = topFx($(".top"));
+  tabsFx(tabs);
   updateChips();
   route();
   boot?.set(0.2);

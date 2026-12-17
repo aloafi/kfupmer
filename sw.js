@@ -1,7 +1,7 @@
 // Offline copy of the site. Pages, code and data always come fresh from the network when it is reachable; the saved copy
 // is used only offline. Fonts and pictures are served from the saved copy. Nothing personal is stored here: scores and lists
 // stay in the browser's own storage on this device.
-const V = "kfupmer-b9a5aa4ba7";
+const V = "kfupmer-045d42f958";
 const CORE = [
   "/",
   "/css/style.css",
@@ -20,6 +20,7 @@ const CORE = [
   "/fonts/ibm-plex-sans-arabic-latin-700-normal.woff2",
   "/js/app.js",
   "/js/engine.js",
+  "/js/fx.js",
   "/js/glyphs.js",
   "/js/machine.js",
   "/js/meta.js",

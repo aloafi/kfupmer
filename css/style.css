@@ -1444,3 +1444,87 @@ img, svg { -webkit-user-drag: none; }
 @keyframes glint { 0%, 62% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
 html { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) { .pnav #pNext:not(.dim)::after { animation: none; display: none; } }
+
+/* ================================================================== finishing motion
+   Springs for things that move, a gliding thumb in switches, a top bar that lifts with a reading line, a light sweep
+   over the key numbers. Only looks change; everything respects reduced motion. */
+:root { --spring: cubic-bezier(.34, 1.56, .64, 1); --spring-soft: cubic-bezier(.22, 1.22, .36, 1); }
+
+/* tab bar: the pill bounces into place, the chosen icon hops, the count pops when it changes */
+.tabs .pill { transition: transform .62s var(--spring-soft), width .62s var(--spring-soft), opacity .3s ease; }
+.tabs a.on svg { animation: tabpop .6s var(--spring) both; }
+@keyframes tabpop { 0% { transform: scale(.8); } 55% { transform: translateY(-4px) scale(1.18); } 100% { transform: translateY(-1px) scale(1.08); } }
+.tabs a:not(.on):active svg { transform: scale(.88); transition-duration: .08s; }
+.badge.bpop { animation: bpop .55s var(--spring); }
+@keyframes bpop { 0% { transform: scale(.55); } 60% { transform: scale(1.28); } 100% { transform: scale(1); } }
+
+/* top bar: stays still while pages change, lifts once you scroll, and shows how far you have read */
+.top { transition: box-shadow .35s ease; }
+.top.lifted { box-shadow: 0 12px 28px -16px rgba(41, 59, 54, .5); }
+.top-prog { position: absolute; left: 0; right: 0; bottom: -2.5px; height: 3px; border-radius: 3px; pointer-events: none;
+  background: linear-gradient(to left, var(--gold), #B8913F); transform: scaleX(0); transform-origin: right center; opacity: 0; transition: opacity .3s ease; }
+::view-transition-group(topbar) { animation: none; }
+/* the tab bar is drawn live during page changes, so its pill glides once instead of leaving a fading copy */
+::view-transition-group(tabs) { animation: none; }
+::view-transition-old(tabs) { animation: none; opacity: 0; }
+::view-transition-new(tabs) { animation: none; }
+
+/* two-way switches: a thumb glides to the chosen side */
+.seg { position: relative; isolation: isolate; }
+.seg > .seg-th { position: absolute; z-index: 0; top: 0; bottom: 0; left: 0; width: 0; border-radius: 999px; background: var(--green); pointer-events: none;
+  opacity: 0; transition: transform .55s var(--spring-soft), width .55s var(--spring-soft), opacity .2s ease; }
+.seg.th-ready > .seg-th { opacity: 1; }
+.seg.th-ready > button { position: relative; z-index: 1; }
+.seg.th-ready > button.on { background: transparent; }
+.seg.th-ready > button + button { border-inline-start-color: transparent; }
+
+/* buttons and chips: a soft press, and a small lift under a mouse */
+.btn, .chip { transition: transform .18s var(--out), box-shadow .18s var(--out), background-color .25s ease, color .25s ease; }
+.btn:active, .chip:active { transition-duration: .06s; }
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(:disabled):not(.dim):hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--char); }
+  .btn.sm:not(:disabled):hover, .chip:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--char); }
+  .btn:not(:disabled):active, .chip:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--char); }
+}
+
+/* the score chip flashes when the score changes */
+.schip.flash { animation: chipflash .75s var(--spring); }
+@keyframes chipflash { 30% { transform: scale(1.08); background-color: var(--lgold); } }
+
+/* sheets and messages arrive with a little spring */
+.sheet { transition: transform .5s cubic-bezier(.2, 1.12, .35, 1); }
+#toast { transition: transform .5s var(--spring-soft), opacity .3s ease; }
+
+/* cards rise with a touch of depth */
+.reveal { transform: translateY(18px) scale(.985); }
+
+/* the home stats arrive one after the other */
+.hero.reveal.in:not(.now) .trust li { animation: trustin .6s var(--spring-soft) both; }
+.hero.reveal.in:not(.now) .trust li:nth-child(2) { animation-delay: .12s; }
+.hero.reveal.in:not(.now) .trust li:nth-child(3) { animation-delay: .24s; }
+@keyframes trustin { from { opacity: 0; transform: translateY(8px) scale(.9); } }
+
+/* a light sweeps once over the key numbers */
+.ss-v, .big div.main { position: relative; overflow: hidden; }
+.ss-v::after, .big div.main::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 253, 248, .3) 47%, transparent 64%); transform: translateX(-130%);
+  animation: sheen 1.7s var(--io) .8s 1 both; }
+@keyframes sheen { to { transform: translateX(130%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs a.on svg, .badge.bpop, .schip.flash, .hero.reveal.in .trust li, .ss-v::after, .big div.main::after { animation: none !important; }
+  .seg > .seg-th, .tabs .pill, .top-prog { transition: none; }
+  .reveal { transform: none; }
+}
+/* the score methods' pill springs like the tab bar */
+.st-pill { transition: transform .55s var(--spring-soft), width .55s var(--spring-soft); }
+@media (prefers-reduced-motion: reduce) { .st-pill { transition: none; } }
+/* a gold brush stroke draws itself under the year once the title is written */
+.hero-h { display: grid; width: max-content; max-width: 100%; }
+.hero-h .swoosh { justify-self: end; width: 36%; height: auto; margin-top: -8px; overflow: visible; }
+.hero-h .swoosh path { fill: none; stroke: var(--gold); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.hero.in .hero-h .swoosh path { animation: swoosh 1s var(--io) 1.35s forwards; }
+.hero.now .hero-h .swoosh path { animation: none; stroke-dashoffset: 0; }
+@keyframes swoosh { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .hero-h .swoosh path { animation: none !important; stroke-dashoffset: 0; } }
+@media print { .hero-h .swoosh path { stroke-dashoffset: 0; } }

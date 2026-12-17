@@ -18,7 +18,7 @@ export function renderHome(app) {
     <section class="hero reveal">
       <div class="hero-in">
         <div class="hero-txt">
-          ${gl("hero", "t", "حدود القبول 2027")}
+          <div class="hero-h">${gl("hero", "t", "حدود القبول 2027")}<svg class="swoosh" viewBox="0 0 140 18" aria-hidden="true"><path pathLength="1" d="M136 10 C 108 4, 70 3, 38 8 S 10 14, 4 9"/></svg></div>
           <p class="lead">أقل موزونة تنقبل في كل تخصص، وفرصتك فيه.</p>
           <ul class="trust"><li>${S.D.majors.length} تخصص</li><li>40,000 محاكاة</li><li>غير رسمي</li></ul>
         </div>
