@@ -1,5 +1,5 @@
 // Home: one clear path. Enter your score, see where you stand, get suggestions, move on to majors and the simulator.
-import { S, listen, onLeave, toggleList, inList, setList, MAX_LIST } from "../state.js";
+import { S, listen, onLeave, toggleList, inList, setList, maxList } from "../state.js";
 import { $, $$, esc, f2, fmtInt, pctChip, gl, STAR, ICON, chanceSorted, setNum, toast, footer, dcode, REDUCED, observe, smoothDetails } from "../ui.js";
 import { position, equivalents, bandShares, counts } from "../stats.js";
 import { mountStudio, summaryText } from "../score.js";
@@ -191,7 +191,7 @@ function wireResults() {
     if (!b) return;
     e.preventDefault();
     const on = toggleList(b.dataset.code);
-    if (on === null) { toast(`وصلت للحد الأعلى (${MAX_LIST} رغبة).`); return; }
+    if (on === null) { toast(`وصلت للحد الأعلى (${maxList()} رغبة).`); return; }
     toast(on ? `انضاف ${esc(dcode(S.D.majors.find((m) => m.code === b.dataset.code)))} لرغباتك <a href="#/list">رتّبها</a>` : "انشال من رغباتك");
   });
 }
@@ -269,7 +269,7 @@ function addSuggestions() {
   const g = groups(S.score);
   if (!g) return;
   const codes = [...g.reach, ...g.match, ...g.safe].sort((a, b) => a.i - b.i).map((x) => x.m.code);
-  const merged = [...S.list, ...codes.filter((c) => !S.list.includes(c))].slice(0, MAX_LIST);
+  const merged = [...S.list, ...codes.filter((c) => !S.list.includes(c))].slice(0, maxList());
   const added = merged.length - S.list.length;
   setList(merged);
   toast(added ? `انضاف ${added} ${added > 2 && added < 11 ? "تخصصات" : "تخصص"} لقائمتك، رتّبها على راحتك` : "كلها موجودة في قائمتك");

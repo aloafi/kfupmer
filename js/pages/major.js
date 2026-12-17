@@ -1,4 +1,4 @@
-import { S, listen, toggleList, inList, setRole } from "../state.js";
+import { S, listen, toggleList, inList, setRole, maxList } from "../state.js";
 import { openScoreSheet } from "../score.js";
 import { fieldLabel } from "../meta.js";
 import { $, $$, esc, f2, ceil4, fmtInt, pctChip, gl, STAR, ICON, chanceSorted, setNum, toast, shareLink, footer, dcode, CLS, REDUCED, wait, easeOut, colorFor, tween } from "../ui.js";
@@ -101,7 +101,7 @@ export function renderMajor(app, code) {
   // header actions
   $("#mStar").onclick = (e) => {
     const b = e.currentTarget, onNow = toggleList(m.code);
-    if (onNow === null) { toast(`وصلت للحد الأعلى (30 رغبة). <a href="#/list">رتّب رغباتك</a>`); return; }
+    if (onNow === null) { toast(`وصلت للحد الأعلى (${maxList()} رغبة). <a href="#/list">رتّب رغباتك</a>`); return; }
     b.classList.toggle("on", onNow); b.setAttribute("aria-pressed", onNow);
     b.setAttribute("aria-label", onNow ? "شيل من رغباتي" : "أضف لرغباتي");
     b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");

@@ -1,5 +1,5 @@
 // All majors: search, subject and chance filters, sorting, cards or a printable table, and the Monte Carlo matrix for deep dives.
-import { S, store, listen, toggleList, inList, onLeave, MAX_LIST } from "../state.js";
+import { S, store, listen, toggleList, inList, onLeave, maxList } from "../state.js";
 import { $, $$, esc, f2, fmtInt, pctTxt, pctChip, gl, STAR, ICON, colorFor, chanceSorted, flip, toast, footer, dcode, CLS, REDUCED } from "../ui.js";
 import { classify, counts } from "../stats.js";
 import { ensureHome } from "../sim.js";
@@ -127,7 +127,7 @@ function onList() {
 }
 function starToggle(code, btn) {
   const on = toggleList(code);
-  if (on === null) { toast(`وصلت للحد الأعلى (${MAX_LIST} رغبة). <a href="#/list">رتّب رغباتك</a>`); return; }
+  if (on === null) { toast(`وصلت للحد الأعلى (${maxList()} رغبة). <a href="#/list">رتّب رغباتك</a>`); return; }
   if (btn) { btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop"); }
   const m = S.D.majors.find((x) => x.code === code);
   toast(on ? `انضاف ${esc(dcode(m))} لرغباتك ⭐` : `انشال ${esc(dcode(m))} من رغباتك`);
