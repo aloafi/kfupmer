@@ -189,7 +189,7 @@ export function smoothDetails(root = document) {
 
 export function footer() {
   return `${countdownHTML()}<footer class="foot"><div class="disc">${DISC}</div>
-    <p class="small priv-line">${ICON.lock}<span>بياناتك في جهازك فقط</span><a href="#/method?privacy">التفاصيل</a><span class="dotsep">·</span><span>تحديث ديسمبر 2026</span></p></footer>`;
+    <p class="small priv-line">${ICON.lock}<span>درجاتك ورغباتك في جهازك</span><a href="#" data-policy>سياسة الاستخدام</a><span class="dotsep">·</span><span>تحديث ديسمبر 2026</span></p></footer>`;
 }
 
 /* ------------------------------------------------------------------ countdown to the primary-track application window */

@@ -9,6 +9,8 @@ import { renderList } from "./pages/list.js";
 import { renderMethod } from "./pages/method.js";
 import { renderYears } from "./pages/years.js";
 import { enhanceSegs, topFx, tabsFx } from "./fx.js";
+import { logVisit } from "./net.js";
+import { showPolicy, policyAccepted } from "./policy.js";
 
 const app = $("#app"), top = $("#top"), tabs = $("#tabs");
 let topUpd = () => {};
@@ -184,7 +186,9 @@ const boot = window.__boot;
   startCountdown();
   // offline copy, registered once the page is up so it never competes with the first load
   if ("serviceWorker" in navigator) warm.finally(() => setTimeout(() => navigator.serviceWorker.register("/sw.js").catch(() => {}), 1500));
+  warm.finally(() => { try { logVisit(); } catch { /* best effort */ } setTimeout(() => { if (!policyAccepted()) showPolicy(); }, 500); });
   window.addEventListener("hashchange", () => route());
+  document.addEventListener("click", (e) => { const a = e.target.closest("[data-policy]"); if (a) { e.preventDefault(); showPolicy(true); } });
   bus.on("score", updateChips);
   bus.on("list", updateChips);
   // only react to width changes: phones fire resize when the address bar hides on scroll

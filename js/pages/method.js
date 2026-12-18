@@ -33,9 +33,12 @@ export function renderMethod(app, hash = "") {
       <div class="faq">${FAQ.map(([q, a]) => `<details><summary>${q}<span class="ch-ic">${ICON.down}</span></summary><p>${a}</p></details>`).join("")}</div>
     </section>
     <section class="card reveal privacy" id="privacy">
-      <h3 class="qh" style="margin-top:0">${ICON.lock}<span>بياناتك عندك</span></h3>
-      <p class="priv">درجاتك ورغباتك في متصفح جهازك فقط، وما تنرسل لأي جهة.</p>
-      <button type="button" class="btn ghost" id="wipe">امسح بياناتي من هذا الجهاز</button>
+      <h3 class="qh" style="margin-top:0">${ICON.lock}<span>بياناتك وخصوصيتك</span></h3>
+      <p class="priv">موزونتك وترتيب رغباتك محفوظة في متصفح جهازك. إذا اخترت تشارك موزونتك لتحسين المتوسطات والتوقعات، تُرسل بدون اسمك. ومثل أي موقع، نعالج بيانات تقنية (نوع الجهاز والموقع التقريبي) للأمان وتحسين الجودة.</p>
+      <div class="priv-acts">
+        <button type="button" class="btn ghost" data-policy>اقرأ سياسة الاستخدام الكاملة</button>
+        <button type="button" class="btn ghost" id="wipe">امسح بياناتي من هذا الجهاز</button>
+      </div>
     </section>
     ${footer()}`;
   wireWipe();

@@ -11,6 +11,8 @@ const sNow = () => whatIf ?? S.score;
 const chanceOf = (i, s) => (S.home ? chanceSorted(S.home.cols[i], s) : null);
 
 /* ------------------------------------------------------------------ page */
+import { contributeCard, wireContribute } from "../contribute.js";
+
 export function renderHome(app) {
   whatIf = null; editing = S.score == null; mode = null; chart = null; distW = 0; bestKey = "";
   const exec = S.role === "exec";
@@ -29,12 +31,14 @@ export function renderHome(app) {
     ${exec ? execHTML() : ""}
     <div id="resultsArea"></div>
     ${numbersHTML()}
+    ${contributeCard()}
     ${footer()}`;
   booting = true;
   paintScoreArea(false);
   paintResults();
   booting = false;
   insertHeroArt();
+  wireContribute(app);
   listen("score", onScore);
   listen("home", () => update({ animate: false }));
   listen("list", paintStars);

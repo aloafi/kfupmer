@@ -1,7 +1,7 @@
 // Offline copy of the site. Pages, code and data always come fresh from the network when it is reachable; the saved copy
 // is used only offline. Fonts and pictures are served from the saved copy. Nothing personal is stored here: scores and lists
 // stay in the browser's own storage on this device.
-const V = "kfupmer-9c557d0e77";
+const V = "kfupmer-5cc703a48c";
 const CORE = [
   "/",
   "/css/style.css",
@@ -19,17 +19,20 @@ const CORE = [
   "/fonts/ibm-plex-sans-arabic-latin-500-normal.woff2",
   "/fonts/ibm-plex-sans-arabic-latin-700-normal.woff2",
   "/js/app.js",
+  "/js/contribute.js",
   "/js/engine.js",
   "/js/fx.js",
   "/js/glyphs.js",
   "/js/machine.js",
   "/js/meta.js",
+  "/js/net.js",
   "/js/pages/home.js",
   "/js/pages/list.js",
   "/js/pages/major.js",
   "/js/pages/majors.js",
   "/js/pages/method.js",
   "/js/pages/years.js",
+  "/js/policy.js",
   "/js/ranges.js",
   "/js/score.js",
   "/js/sim.js",
@@ -49,6 +52,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf("/adminkfupmers2027") === 0) return; // the private admin page is never cached
   if (/^\/(fonts|assets)\//.test(url.pathname)) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(V).then((c) => c.put(req, copy)); } return res; })));
     return;
