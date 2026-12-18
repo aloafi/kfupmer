@@ -2,6 +2,7 @@
    never has direct table access. The password is checked server-side (bcrypt) and kept only in this tab's sessionStorage. */
 "use strict";
 const RPC = "https://lsvzudrcmjxeerarfevw.supabase.co/rest/v1/rpc/kf_admin";
+const OP = "https://lsvzudrcmjxeerarfevw.supabase.co/rest/v1/rpc/kf_admin_op";
 const KEY = "sb_publishable_z_jlpq7Ox_UXZWcQ0xNE8w_qg19YKP6";
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -48,6 +49,23 @@ async function refresh() {
   const pw = sessionStorage.getItem("kf_admin_pw"); if (!pw) return;
   try { DATA = await callAdmin(pw); render(); } catch { /* keep showing last data */ }
 }
+/* ---- delete (password-checked, server-side) ---- */
+async function op(what, id) {
+  const pw = sessionStorage.getItem("kf_admin_pw"); if (!pw) return;
+  const r = await fetch(OP, { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" }, body: JSON.stringify({ pw, op: what, id: id == null ? null : id }) });
+  if (!r.ok) { alert("تعذّر الحذف، حاول مرة ثانية."); return; }
+  await refresh();
+}
+async function delRow(what, id) {
+  if (!confirm("حذف هذا الصف نهائياً؟")) return;
+  await op(what === "sub" ? "del_sub" : "del_visit", id);
+}
+async function clearAll(kind) {
+  const label = kind === "subs" ? "كل المساهمات بالدرجات" : kind === "visits" ? "كل سجل الزوار" : "كل البيانات";
+  if (!confirm(`حذف ${label} نهائياً؟ لا يمكن التراجع.`)) return;
+  if (!confirm("تأكيد أخير: هذا الحذف لا رجعة فيه.")) return;
+  await op(kind === "subs" ? "clear_subs" : kind === "visits" ? "clear_visits" : "clear_all");
+}
 
 /* ---- render ---- */
 function render() {
@@ -81,25 +99,27 @@ function vidCell(v) { return v ? `<span class="vid" data-vid="${esc(v)}" title="
 function renderSubs(rows) {
   $("#subCount").textContent = `(${rows.length})`;
   $("#subsEmpty").classList.toggle("hidden", rows.length > 0);
-  const head = ["الوقت", "الموزونة", "الطريقة", "قدرات", "تحصيلي", "مهارات", "المعدل", "التخصص المطلوب", "ترتيب الرغبات", "ملاحظة", "الجهاز", "النظام", "اللغة", "المنطقة", "الشاشة", "الدولة", "IP", "الجهاز (معرّف)"];
+  const head = ["الوقت", "الموزونة", "الطريقة", "قدرات", "تحصيلي", "مهارات", "المعدل", "التخصص المطلوب", "ترتيب الرغبات", "ملاحظة", "الجهاز", "النظام", "اللغة", "المنطقة", "الشاشة", "الدولة", "IP", "الجهاز (معرّف)", "حذف"];
   const body = rows.map((s) => `<tr>
     <td>${esc(when(s.at))}</td><td class="score">${esc(n2(s.score))}</td><td>${esc(mth(s.method))}</td>
     <td class="num">${esc(n2(s.qudrat))}</td><td class="num">${esc(n2(s.tahsili))}</td><td class="num">${esc(n2(s.skills))}</td><td class="num">${esc(n2(s.gpa))}</td>
     <td>${esc(mname(s.top_major))}</td><td>${esc((s.majors || []).map((c) => NAMES[c] || c).join(" ‹ ") || "—")}</td>
     <td>${esc(s.note || "—")}</td><td>${esc(dev(s.device))}</td><td>${esc(s.platform || "—")}</td><td>${esc(s.lang || "—")}</td>
     <td>${esc(s.tz || "—")}</td><td class="num">${esc(s.screen || "—")}</td><td>${esc(s.country || "—")}</td>
-    <td class="ip" title="${esc(s.ip_raw || "")}">${esc(s.ip || "—")}</td><td>${vidCell(s.vid)}</td></tr>`).join("");
+    <td class="ip" title="${esc(s.ip_raw || "")}">${esc(s.ip || "—")}</td><td>${vidCell(s.vid)}</td>
+    <td><button class="del" data-del="sub" data-id="${esc(s.id)}" title="حذف">✕</button></td></tr>`).join("");
   $("#subs").innerHTML = `<thead><tr>${head.map((h, i) => `<th${i >= 3 && i <= 6 ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody>`;
 }
 function renderVisits(rows) {
   $("#visCount").textContent = `(${rows.length})`;
   $("#visitsEmpty").classList.toggle("hidden", rows.length > 0);
-  const head = ["الوقت", "الصفحة", "المصدر", "الجهاز", "النظام", "اللغة", "المنطقة", "الشاشة", "DPR", "الدولة", "IP", "الجهاز (معرّف)"];
+  const head = ["الوقت", "الصفحة", "المصدر", "الجهاز", "النظام", "اللغة", "المنطقة", "الشاشة", "DPR", "الدولة", "IP", "الجهاز (معرّف)", "حذف"];
   const body = rows.map((v) => `<tr>
     <td>${esc(when(v.at))}</td><td>${esc(v.path || "—")}</td><td>${esc(v.ref || "—")}</td>
     <td>${esc(dev(v.device))}</td><td>${esc(v.platform || "—")}</td><td>${esc(v.lang || "—")}</td><td>${esc(v.tz || "—")}</td>
     <td class="num">${esc(v.screen || "—")}</td><td class="num">${esc(v.dpr || "—")}</td><td>${esc(v.country || "—")}</td>
-    <td class="ip" title="${esc(v.ip_raw || "")}">${esc(v.ip || "—")}</td><td>${vidCell(v.vid)}</td></tr>`).join("");
+    <td class="ip" title="${esc(v.ip_raw || "")}">${esc(v.ip || "—")}</td><td>${vidCell(v.vid)}</td>
+    <td><button class="del" data-del="visit" data-id="${esc(v.id)}" title="حذف">✕</button></td></tr>`).join("");
   $("#visits").innerHTML = `<thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody>`;
 }
 
@@ -121,9 +141,16 @@ $("#refresh").addEventListener("click", refresh);
 $("#logout").addEventListener("click", () => { sessionStorage.removeItem("kf_admin_pw"); location.reload(); });
 $("#q").addEventListener("input", () => render());
 $("#clearFilter").addEventListener("click", () => { filterVid = null; render(); });
-document.addEventListener("click", (e) => { const v = e.target.closest(".vid[data-vid]"); if (v) { filterVid = v.dataset.vid; window.scrollTo({ top: 0, behavior: "smooth" }); render(); } });
+document.addEventListener("click", (e) => {
+  const v = e.target.closest(".vid[data-vid]");
+  if (v) { filterVid = v.dataset.vid; window.scrollTo({ top: 0, behavior: "smooth" }); render(); return; }
+  const d = e.target.closest(".del[data-del]");
+  if (d) { delRow(d.dataset.del, Number(d.dataset.id)); }
+});
 $("#csvSubs").addEventListener("click", () => csv((DATA && DATA.submissions) || [], SUB_COLS));
 $("#csvVisits").addEventListener("click", () => csv((DATA && DATA.visits) || [], VIS_COLS));
+$("#clearSubs").addEventListener("click", () => clearAll("subs"));
+$("#clearVisits").addEventListener("click", () => clearAll("visits"));
 
 // resume a session without asking again
 const saved = sessionStorage.getItem("kf_admin_pw");

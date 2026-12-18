@@ -54,6 +54,10 @@
     .muted { color: var(--mut); }
     .ip { font-family: ui-monospace, monospace; font-size: 12px; }
     .empty { padding: 20px; text-align: center; color: var(--mut); }
+    .btn.danger { border-color: #B23B30; color: #B23B30; background: #fff; }
+    .btn.danger:hover { background: #FBEDEA; }
+    .del { font: inherit; font-weight: 800; cursor: pointer; border: 1.5px solid #D8B3AE; background: #fff; color: #B23B30; border-radius: 8px; width: 28px; height: 28px; line-height: 1; padding: 0; }
+    .del:hover { background: #B23B30; color: #fff; border-color: #B23B30; }
     .foot { margin-top: 26px; font-size: 12px; color: var(--mut); text-align: center; }
   </style>
 </head>
@@ -85,11 +89,11 @@
       </div>
       <div id="filterbar" class="filterbar hidden"><span>معروض جهاز واحد فقط:</span><span id="filterVid" class="vid"></span><button id="clearFilter" class="btn sm">امسح الفلتر</button></div>
 
-      <h3 class="sec">المساهمات بالدرجات <span class="muted" id="subCount"></span> <button id="csvSubs" class="btn sm">CSV</button></h3>
+      <h3 class="sec">المساهمات بالدرجات <span class="muted" id="subCount"></span> <button id="csvSubs" class="btn sm">CSV</button> <button id="clearSubs" class="btn sm danger">حذف الكل</button></h3>
       <div class="tbl-wrap"><table id="subs"></table></div>
       <div class="empty hidden" id="subsEmpty">لا توجد مساهمات بعد.</div>
 
-      <h3 class="sec">الزوار <span class="muted" id="visCount"></span> <button id="csvVisits" class="btn sm">CSV</button></h3>
+      <h3 class="sec">الزوار <span class="muted" id="visCount"></span> <button id="csvVisits" class="btn sm">CSV</button> <button id="clearVisits" class="btn sm danger">حذف الكل</button></h3>
       <div class="tbl-wrap"><table id="visits"></table></div>
       <div class="empty hidden" id="visitsEmpty">لا يوجد زوار بعد.</div>
 
