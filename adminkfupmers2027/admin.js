@@ -14,6 +14,9 @@ const mname = (c) => (c ? (NAMES[c] ? `${NAMES[c]} (${c})` : c) : "—");
 
 const DEV = { mobile: "جوال", tablet: "لوحي", desktop: "كمبيوتر" };
 const dev = (d) => DEV[d] || d || "؟";
+// how the student entered their score
+const MTH = { qt: "قدرات + اختبار الجامعة", qsm: "قدرات + علمي + مهارات", w: "موزونة جاهزة" };
+const mth = (m) => MTH[m] || m || "—";
 function when(t) {
   if (!t) return "—";
   try { return new Date(t).toLocaleString("ar-SA-u-ca-gregory-nu-latn", { timeZone: "Asia/Riyadh", year: "2-digit", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }); }
@@ -80,7 +83,7 @@ function renderSubs(rows) {
   $("#subsEmpty").classList.toggle("hidden", rows.length > 0);
   const head = ["الوقت", "الموزونة", "الطريقة", "قدرات", "تحصيلي", "مهارات", "المعدل", "التخصص المطلوب", "ترتيب الرغبات", "ملاحظة", "الجهاز", "النظام", "اللغة", "المنطقة", "الشاشة", "الدولة", "IP", "الجهاز (معرّف)"];
   const body = rows.map((s) => `<tr>
-    <td>${esc(when(s.at))}</td><td class="score">${esc(n2(s.score))}</td><td>${esc(s.method || "—")}</td>
+    <td>${esc(when(s.at))}</td><td class="score">${esc(n2(s.score))}</td><td>${esc(mth(s.method))}</td>
     <td class="num">${esc(n2(s.qudrat))}</td><td class="num">${esc(n2(s.tahsili))}</td><td class="num">${esc(n2(s.skills))}</td><td class="num">${esc(n2(s.gpa))}</td>
     <td>${esc(mname(s.top_major))}</td><td>${esc((s.majors || []).map((c) => NAMES[c] || c).join(" ‹ ") || "—")}</td>
     <td>${esc(s.note || "—")}</td><td>${esc(dev(s.device))}</td><td>${esc(s.platform || "—")}</td><td>${esc(s.lang || "—")}</td>
