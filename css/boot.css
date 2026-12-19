@@ -64,3 +64,36 @@ html.bt-show .boot { position: fixed; inset: 0; z-index: 1000; display: grid; pl
 .boot.bt-r .bt-brand, .boot.bt-r .bt-cap { animation: none; opacity: 1; }
 @media (max-height: 560px) { .bt-svg { height: 46vh; } .bt-brand { height: 20px; } }
 @media print { .boot { display: none; } }
+
+/* ---- the logo stage: after the tower, the lion draws itself around it, then the emblem slides left and the name writes in */
+.bt-logo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; visibility: hidden; perspective: 1000px; }
+.boot.bt-lg .bt-logo { visibility: visible; }
+.bt-lk { display: flex; align-items: center; direction: ltr; --eh: min(calc(84vw / 3.13), 210px, 30vh); transform-style: preserve-3d; will-change: transform; }
+.bt-emb { display: block; height: var(--eh); width: auto; overflow: visible; transform-origin: 50% 50%; will-change: transform; }
+.bt-ecream { fill: #F5EEDC; } .bt-etan { fill: #E9DCBE; } .bt-etan2 { fill: #D4C6A2; }
+.bt-ebase { opacity: 0; transform-box: fill-box; transform-origin: 50% 55%; }
+.boot.bt-lg .bt-ebase { animation: bt-ebase calc(.8s * var(--k)) cubic-bezier(.22, 1, .36, 1) calc(.3s * var(--k)) forwards; }
+@keyframes bt-ebase { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+.bt-g { fill: #0B4D31; fill-opacity: 0; stroke: #0B4D31; stroke-width: 4; stroke-linejoin: round; stroke-dasharray: 1 2; stroke-dashoffset: 1; }
+.boot.bt-lg .bt-g { animation: bt-gd calc(.8s * var(--k)) cubic-bezier(.65, 0, .35, 1) calc((.3s + var(--i) * .055s) * var(--k)) forwards,
+  bt-gf calc(.45s * var(--k)) ease calc((.82s + var(--i) * .055s) * var(--k)) forwards; }
+@keyframes bt-gd { to { stroke-dashoffset: 0; } }
+@keyframes bt-gf { to { fill-opacity: 1; } }
+.bt-gw { fill: #0B4D31; transform: scale(0); transform-box: fill-box; transform-origin: 50% 50%; }
+.boot.bt-lg .bt-gw { animation: bt-gw calc(.55s * var(--k)) cubic-bezier(.34, 1.7, .55, 1) calc((.6s + var(--i) * .04s) * var(--k)) forwards; }
+@keyframes bt-gw { to { transform: none; } }
+.bt-eye { opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; }
+.boot.bt-lg .bt-eye { animation: bt-eye calc(.9s * var(--k)) ease-out calc(1.75s * var(--k)) forwards; }
+@keyframes bt-eye { 0% { opacity: 0; transform: scale(.2); } 35% { opacity: 1; transform: scale(1.4); } 100% { opacity: 0; transform: scale(.6); } }
+.bt-div { display: block; flex: none; width: max(2px, calc(var(--eh) * .015)); height: calc(var(--eh) * .671); margin: 0 calc(var(--eh) * .098) 0 calc(var(--eh) * .07);
+  background: #0B4D31; border-radius: 2px; transform: scaleY(0); }
+.boot.bt-lc .bt-div { animation: bt-div calc(.6s * var(--k)) cubic-bezier(.65, 0, .35, 1) calc(.25s * var(--k)) forwards; }
+@keyframes bt-div { to { transform: none; } }
+.bt-word { display: block; flex: none; height: calc(var(--eh) * .381); width: auto; overflow: visible; }
+.bt-l { fill: #0B4D31; opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; }
+.boot.bt-lc .bt-l { animation: bt-lin calc(.62s * var(--k)) cubic-bezier(.2, 1.15, .3, 1) calc((.42s + var(--i) * .075s) * var(--k)) forwards; }
+@keyframes bt-lin { 0% { opacity: 0; transform: translateY(42%) scaleY(1.18); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+/* the tower's caption, name and clouds make way for the logo */
+.bt-cap, .bt-brand, .bt-clouds, .bt-shadow { transition: opacity .35s ease; }
+.boot.bt-lg .bt-cap, .boot.bt-lg .bt-brand, .boot.bt-lg .bt-clouds, .boot.bt-lg .bt-shadow { opacity: 0 !important; }
+.boot.bt-exit .bt-logo { opacity: 0; transform: scale(1.05); transition: opacity .4s ease, transform .55s var(--io); }
