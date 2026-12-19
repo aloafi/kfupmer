@@ -86,9 +86,24 @@ export function observe(root = document, instant = false) {
   const els = $$(".reveal:not(.in)", root);
   if (instant || REDUCED || !("IntersectionObserver" in window)) { els.forEach((e) => revealNow(e, instant)); return; }
   if (!io) io = new IntersectionObserver((entries) => entries.forEach((en) => {
-    if (en.isIntersecting) { io.unobserve(en.target); revealNow(en.target); }
+    if (en.isIntersecting) { io.unobserve(en.target); if (!en.target.classList.contains("in")) revealNow(en.target); }
   }), { threshold: 0.1, rootMargin: "0px 0px -4% 0px" });
   els.forEach((e) => io.observe(e));
+}
+// when a page opens, what is already on screen shows finished (the page transition is its only entrance);
+// cards further down still rise in as you scroll to them
+export function revealInView(root = document) {
+  $$(".reveal:not(.in)", root).forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.top < innerHeight && r.bottom > 0) {
+      io?.unobserve(el);
+      revealNow(el, true);
+      // jump every entrance effect inside (heading ink, card rise, chart draw…) to its end, so nothing replays
+      el.getAnimations({ subtree: true }).forEach((a) => {
+        try { if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish(); } catch { /* leave it */ }
+      });
+    }
+  });
 }
 function revealNow(el, instant) {
   if (instant) el.classList.add("now");

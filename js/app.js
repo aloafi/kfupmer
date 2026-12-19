@@ -1,5 +1,5 @@
 import { S, bus, setRole, clearScope } from "./state.js";
-import { $, $$, gl, ICON, REDUCED, observe, smoothDetails, toast, startCountdown } from "./ui.js";
+import { $, $$, gl, ICON, REDUCED, observe, revealInView, smoothDetails, toast, startCountdown } from "./ui.js";
 import { initSim, ensureHome } from "./sim.js";
 import { openScoreSheet } from "./score.js";
 import { renderHome, onHomeResize } from "./pages/home.js";
@@ -135,6 +135,7 @@ function route(sameView = false) {
     enhanceSegs(app);
     topUpd();
     window.scrollTo(0, restore ? S.scrollMem[next] : 0);
+    if (from && !restore) revealInView(app); // no second entrance after the page transition: on-screen cards start finished
   };
   const vt = from && document.startViewTransition && !REDUCED;
   if (vt) document.startViewTransition(update);
