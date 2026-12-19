@@ -1768,3 +1768,11 @@ html { scrollbar-gutter: stable; }
 .tabs .pill { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), inset 0 1px 1px #fff, 0 0 0 .5px rgba(41, 59, 54, .16), 0 4px 10px -4px rgba(41, 59, 54, .3); }
 .tabs.press:not(.dragging) a.on, .tabs a.hov { transform: scale(1.22); color: var(--green); }
 .tabs.press:not(.dragging) a.on svg, .tabs a.hov svg { transform: translateY(-2px); }
+/* physics-driven lens: clearer the faster it moves, with a highlight under the finger */
+.tabs .pill { --clear: 0; --lx: 50%; --ly: 30%; }
+.tabs.live .pill { transition: none; }
+.tabs.live .pill::after { left: 0; right: 0; top: 0; height: 100%; border-radius: inherit; opacity: calc(.35 + var(--clear) * .5);
+  background: radial-gradient(60% 55% at var(--lx) var(--ly), rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 70%); }
+.tabs.live .pill::before { opacity: calc(.45 + var(--clear) * .5); }
+.tabs.press .pill, .tabs.dragging .pill { background: linear-gradient(180deg, rgba(255, 255, 255, calc(.62 - var(--clear) * .3)), rgba(255, 255, 255, calc(.18 - var(--clear) * .1))); }
+.tabs a { transition: color .3s ease, transform .45s cubic-bezier(.22, 1.3, .36, 1); }

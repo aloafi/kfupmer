@@ -80,90 +80,132 @@ export function topFx(bar) {
   return () => { ask(); setTimeout(ask, 400); };
 }
 
-/* ------------------------------------------------------------------ tabs: a glass bubble you can press and drag
-   Press anywhere on the bar and the lens blooms; slide your finger and it follows, stretching with your speed and
-   lighting up the tab beneath it; let go and it snaps to the nearest tab with a little jelly wobble and opens it.
-   A plain tap still works as before. */
+/* ------------------------------------------------------------------ tabs: a living glass bubble
+   The lens is driven by a small spring simulation rather than fixed animations, so it always answers the hand:
+   it swells when touched, trails the finger with a soft lag, leans and stretches with the speed of the swipe, follows
+   the finger a little up and down, and carries a highlight where the finger is. On release a flick carries it on to the
+   next tab and it settles there by itself, with a natural overshoot. A plain tap works the same way. */
 function dragLens(tabs) {
   const pill = tabs.querySelector(".pill");
   if (!pill || !window.PointerEvent) return;
   const links = () => [...tabs.querySelectorAll("a[data-t]")];
   const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* no haptics */ } };
-  let st = null, suppress = false;
-  const centreOf = (a) => a.offsetLeft + a.offsetWidth / 2;
-  const nearest = (cx) => links().reduce((best, a) => (Math.abs(centreOf(a) - cx) < Math.abs(centreOf(best) - cx) ? a : best));
-  const paint = (x, sx, sy) => { pill.style.transform = `translateX(${x.toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`; };
-  const hover = (a) => { links().forEach((l) => l.classList.toggle("hov", l === a)); };
+  const centre = (a) => a.offsetLeft + a.offsetWidth / 2;
+  const nearest = (cx) => links().reduce((b, a) => (Math.abs(centre(a) - cx) < Math.abs(centre(b) - cx) ? a : b));
+  const hover = (a) => links().forEach((l) => l.classList.toggle("hov", l === a));
+  // physics state: position, scale and vertical drift, each a damped spring towards its target
+  const P = { x: 0, vx: 0, tx: 0, s: 1, vs: 0, ts: 1, y: 0, vy: 0, ty: 0, w: 0, raf: 0, last: 0, live: false };
+  let down = null, suppress = false, over = null;
+
+  const sync = () => {
+    const on = tabs.querySelector("a.on") || links()[0];
+    P.x = P.tx = on.offsetLeft; P.w = on.offsetWidth; P.vx = P.vs = P.vy = 0; P.s = P.ts = 1; P.y = P.ty = 0;
+  };
+  const draw = () => {
+    const sp = Math.min(Math.abs(P.vx) / 2600, 0.3); // speed → stretch along the motion, squash across it
+    const sx = P.s * (1 + sp), sy = P.s * (1 - sp * 0.55);
+    const lean = Math.max(-7, Math.min(7, -P.vx / 260)); // the top leans back a touch, like a drop of liquid
+    pill.style.width = P.w + "px";
+    pill.style.transform = `translate(${P.x.toFixed(2)}px, ${P.y.toFixed(2)}px) skewX(${lean.toFixed(2)}deg) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+    pill.style.setProperty("--clear", Math.min(1, Math.abs(P.vx) / 900 + (P.s - 1) * 1.6).toFixed(3));
+  };
+  const step = (t) => {
+    const dt = Math.min(0.032, (t - (P.last || t)) / 1000) || 0.016;
+    P.last = t;
+    const held = !!(down && down.drag);
+    // position: a little softer while held (the lens trails the finger), firmer when settling onto a tab
+    const kx = held ? 520 : 300, cx = held ? 34 : 22;
+    P.vx += ((P.tx - P.x) * kx - P.vx * cx) * dt; P.x += P.vx * dt;
+    P.vs += ((P.ts - P.s) * 460 - P.vs * 20) * dt; P.s += P.vs * dt;
+    P.vy += ((P.ty - P.y) * 380 - P.vy * 26) * dt; P.y += P.vy * dt;
+    draw();
+    if (held) { const a = nearest(P.x + P.w / 2); if (a !== over) { over = a; hover(a); buzz(4); } }
+    const settled = !down && Math.abs(P.tx - P.x) < 0.25 && Math.abs(P.vx) < 4 && Math.abs(P.ts - P.s) < 0.002 && Math.abs(P.vs) < 0.02 && Math.abs(P.y) < 0.2;
+    if (settled) {
+      P.x = P.tx; P.s = 1; P.y = 0; P.vx = 0;
+      pill.style.transform = `translateX(${P.tx}px)`;
+      pill.style.removeProperty("--clear");
+      P.live = false; P.raf = 0; P.last = 0; pill._owned = false;
+      tabs.classList.remove("live");
+      return;
+    }
+    P.raf = requestAnimationFrame(step);
+  };
+  const run = () => {
+    pill._owned = true; // the router leaves the lens alone while the physics has it
+    tabs.classList.add("live");
+    if (!P.live) { P.live = true; P.last = 0; pill.getAnimations().forEach((an) => an.cancel()); P.raf = requestAnimationFrame(step); }
+  };
+  // where the finger is inside the lens: a highlight follows it
+  const light = (cx, cy) => {
+    const r = pill.getBoundingClientRect();
+    pill.style.setProperty("--lx", Math.max(0, Math.min(100, ((cx - r.left) / r.width) * 100)).toFixed(1) + "%");
+    pill.style.setProperty("--ly", Math.max(0, Math.min(100, ((cy - r.top) / r.height) * 100)).toFixed(1) + "%");
+  };
 
   tabs.addEventListener("pointerdown", (e) => {
-    if (e.button > 0 || st) return;
-    const on = tabs.querySelector("a.on") || links()[0];
-    pill.getAnimations().forEach((an) => an.cancel());
-    const r = tabs.getBoundingClientRect(), w = on.offsetWidth;
-    st = { id: e.pointerId, sx: e.clientX, sy: e.clientY, left: r.left, max: tabs.clientWidth - w, w,
-      x: on.offsetLeft, lastX: e.clientX, lastT: performance.now(), v: 0, dragging: false, over: on, raf: 0 };
+    if (e.button > 0 || down) return;
+    if (!P.live) sync();
+    const r = tabs.getBoundingClientRect();
+    down = { id: e.pointerId, sx: e.clientX, sy: e.clientY, left: r.left, top: r.top, h: r.height, drag: false, samples: [[e.clientX, performance.now()]] };
+    over = null;
     tabs.classList.add("press");
-    if (!REDUCED) pill.animate([{ transform: `translateX(${st.x}px) scale(1)` }, { transform: `translateX(${st.x}px) scale(1.34)` }], { duration: 260, easing: "cubic-bezier(.3,1.5,.5,1)", fill: "forwards" });
+    light(e.clientX, e.clientY);
+    if (REDUCED) return;
+    P.ts = 1.34; P.vs += 1.2; // a soft bloom, with a little kick
+    run();
   });
-  const move = (e) => {
-    if (!st || e.pointerId !== st.id) return;
-    const dx = e.clientX - st.sx;
-    if (!st.dragging) {
-      if (Math.abs(dx) < 7 || Math.abs(dx) < Math.abs(e.clientY - st.sy)) return;
-      st.dragging = true;
-      try { tabs.setPointerCapture(st.id); } catch { /* fine */ }
+  tabs.addEventListener("pointermove", (e) => {
+    if (!down || e.pointerId !== down.id) return;
+    const dx = e.clientX - down.sx;
+    if (!down.drag) {
+      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - down.sy)) return;
+      down.drag = true;
+      try { tabs.setPointerCapture(down.id); } catch { /* fine */ }
       tabs.classList.add("dragging");
-      pill.getAnimations().forEach((an) => an.cancel()); // the bloom hands over to the finger
       buzz(8);
     }
     e.preventDefault();
-    const now = performance.now(), dt = Math.max(1, now - st.lastT);
-    st.v = st.v * 0.6 + ((e.clientX - st.lastX) / dt) * 0.4;
-    st.lastX = e.clientX; st.lastT = now;
-    // the bubble's centre follows the finger, with a soft rubber band past the ends
-    let x = e.clientX - st.left - st.w / 2;
-    if (x < 0) x *= 0.3; else if (x > st.max) x = st.max + (x - st.max) * 0.3;
-    st.x = x;
-    const stretch = Math.min(Math.abs(st.v) * 0.22, 0.32);
-    paint(x, 1.38 + stretch, 1.38 - stretch * 0.55);
-    const a = nearest(x + st.w / 2);
-    if (a !== st.over) { st.over = a; hover(a); buzz(4); }
-  };
+    const now = performance.now();
+    down.samples.push([e.clientX, now]);
+    while (down.samples.length > 2 && now - down.samples[0][1] > 90) down.samples.shift();
+    const max = tabs.clientWidth - P.w;
+    let tx = e.clientX - down.left - P.w / 2;
+    if (tx < 0) tx *= 0.28; else if (tx > max) tx = max + (tx - max) * 0.28; // rubber band at the ends
+    P.tx = tx;
+    P.ts = 1.38;
+    P.ty = Math.max(-7, Math.min(5, (e.clientY - (down.top + down.h / 2)) * 0.18)); // follows the hand up and down a little
+    light(e.clientX, e.clientY);
+    if (REDUCED) { P.x = P.tx; P.s = 1; draw(); const a = nearest(P.x + P.w / 2); if (a !== over) { over = a; hover(a); } }
+    else run();
+  }, { passive: false });
   const end = (e) => {
-    if (!st || e.pointerId !== st.id) return;
-    const s = st;
-    st = null;
+    if (!down || e.pointerId !== down.id) return;
+    const d = down;
+    down = null;
     tabs.classList.remove("press", "dragging");
-    try { tabs.releasePointerCapture(s.id); } catch { /* fine */ }
-    hover(null);
-    if (!s.dragging) {
-      // a tap: the bloom relaxes (the router then glides the bubble if another tab was tapped)
-      pill.getAnimations().forEach((an) => an.cancel());
-      if (!REDUCED) pill.animate([{ transform: `translateX(${s.x}px) scale(1.34)` }, { transform: `translateX(${s.x}px) scale(1)` }], { duration: 380, easing: "cubic-bezier(.3,1.4,.5,1)" });
-      return;
+    try { tabs.releasePointerCapture(d.id); } catch { /* fine */ }
+    hover(null); over = null;
+    let target;
+    if (e.type === "pointercancel") target = tabs.querySelector("a.on");
+    else if (d.drag) {
+      // a flick carries on: project where the finger was heading
+      const [a0, b0] = [d.samples[0], d.samples[d.samples.length - 1]];
+      const v = b0[1] > a0[1] ? ((b0[0] - a0[0]) / (b0[1] - a0[1])) * 1000 : 0; // px/s
+      target = nearest(P.x + P.w / 2 + Math.max(-58, Math.min(58, v * 0.06))); // a gentle carry: at most one tab further
+      P.vx += v * 0.25;
+      suppress = true;
+      setTimeout(() => { suppress = false; }, 400);
+    } else target = nearest(d.sx - d.left); // a tap: the lens travels to the tapped tab
+    P.tx = target.offsetLeft; P.w = target.offsetWidth; P.ts = 1; P.ty = 0;
+    buzz(d.drag ? 10 : 0);
+    if (REDUCED) { P.x = P.tx; P.s = 1; P.y = 0; pill.style.transform = `translateX(${P.tx}px)`; pill._owned = false; }
+    else run();
+    if (d.drag) {
+      const href = target.getAttribute("href"), here = location.hash || "#/";
+      if (here !== href) location.hash = href;
     }
-    pill.getAnimations().forEach((an) => an.cancel());
-    suppress = true; // the click that follows a drag must not open the tab under the finger a second time
-    setTimeout(() => { suppress = false; }, 400);
-    const a = e.type === "pointercancel" ? tabs.querySelector("a.on") : nearest(s.x + s.w / 2);
-    const tx = a.offsetLeft, tw = a.offsetWidth;
-    buzz(10);
-    // settle into place with a jelly wobble
-    const from = `translateX(${s.x.toFixed(1)}px) scale(1.38, 1.38)`;
-    pill.style.width = tw + "px";
-    pill.style.transform = `translateX(${tx}px)`;
-    if (!REDUCED) pill.animate([
-      { transform: from },
-      { transform: `translateX(${tx}px) scale(1.12, .92)`, offset: 0.5 },
-      { transform: `translateX(${tx}px) scale(.96, 1.05)`, offset: 0.72 },
-      { transform: `translateX(${tx}px) scale(1, 1)` },
-    ], { duration: 600, easing: "cubic-bezier(.3,1.2,.4,1)" });
-    pill._at = { x: tx, w: tw }; // the router starts its own glide from here, so it doesn't jump back
-    const href = a.getAttribute("href"), here = location.hash || "#/";
-    if (here !== href) location.hash = href;
-    else pill._at = null;
   };
-  tabs.addEventListener("pointermove", move, { passive: false });
   tabs.addEventListener("pointerup", end);
   tabs.addEventListener("pointercancel", end);
   tabs.addEventListener("click", (e) => { if (suppress) { e.preventDefault(); e.stopImmediatePropagation(); suppress = false; } }, true);

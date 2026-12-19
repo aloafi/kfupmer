@@ -70,6 +70,7 @@ function setActive(t, instant = false) {
   // the drag lens (fx.js) may already have carried the bubble here: start from where it really is
   const x = on.offsetLeft, w = on.offsetWidth, from = pill._at || pillAt;
   pill._at = null;
+  if (pill._owned) { pillAt = { x, w }; return; } // the finger-driven lens (fx.js) is settling it right now
   pill.style.width = w + "px"; pill.style.transform = `translateX(${x}px)`; pill.style.opacity = 1;
   pillAt = { x, w };
   if (instant || REDUCED || !from || (from.x === x && from.w === w) || !pill.animate) return;
