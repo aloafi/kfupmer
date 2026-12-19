@@ -103,7 +103,7 @@ function dragLens(tabs) {
     st = { id: e.pointerId, sx: e.clientX, sy: e.clientY, left: r.left, max: tabs.clientWidth - w, w,
       x: on.offsetLeft, lastX: e.clientX, lastT: performance.now(), v: 0, dragging: false, over: on, raf: 0 };
     tabs.classList.add("press");
-    if (!REDUCED) pill.animate([{ transform: `translateX(${st.x}px) scale(1)` }, { transform: `translateX(${st.x}px) scale(1.07)` }], { duration: 160, easing: "ease-out", fill: "forwards" });
+    if (!REDUCED) pill.animate([{ transform: `translateX(${st.x}px) scale(1)` }, { transform: `translateX(${st.x}px) scale(1.34)` }], { duration: 260, easing: "cubic-bezier(.3,1.5,.5,1)", fill: "forwards" });
   });
   const move = (e) => {
     if (!st || e.pointerId !== st.id) return;
@@ -125,7 +125,7 @@ function dragLens(tabs) {
     if (x < 0) x *= 0.3; else if (x > st.max) x = st.max + (x - st.max) * 0.3;
     st.x = x;
     const stretch = Math.min(Math.abs(st.v) * 0.22, 0.32);
-    paint(x, 1.16 + stretch, 1.16 - stretch * 0.55);
+    paint(x, 1.38 + stretch, 1.38 - stretch * 0.55);
     const a = nearest(x + st.w / 2);
     if (a !== st.over) { st.over = a; hover(a); buzz(4); }
   };
@@ -139,7 +139,7 @@ function dragLens(tabs) {
     if (!s.dragging) {
       // a tap: the bloom relaxes (the router then glides the bubble if another tab was tapped)
       pill.getAnimations().forEach((an) => an.cancel());
-      if (!REDUCED) pill.animate([{ transform: `translateX(${s.x}px) scale(1.07)` }, { transform: `translateX(${s.x}px) scale(1)` }], { duration: 260, easing: "cubic-bezier(.3,1.4,.5,1)" });
+      if (!REDUCED) pill.animate([{ transform: `translateX(${s.x}px) scale(1.34)` }, { transform: `translateX(${s.x}px) scale(1)` }], { duration: 380, easing: "cubic-bezier(.3,1.4,.5,1)" });
       return;
     }
     pill.getAnimations().forEach((an) => an.cancel());
@@ -149,15 +149,15 @@ function dragLens(tabs) {
     const tx = a.offsetLeft, tw = a.offsetWidth;
     buzz(10);
     // settle into place with a jelly wobble
-    const from = `translateX(${s.x.toFixed(1)}px) scale(1.16, 1.16)`;
+    const from = `translateX(${s.x.toFixed(1)}px) scale(1.38, 1.38)`;
     pill.style.width = tw + "px";
     pill.style.transform = `translateX(${tx}px)`;
     if (!REDUCED) pill.animate([
       { transform: from },
-      { transform: `translateX(${tx}px) scale(1.12, .9)`, offset: 0.45 },
+      { transform: `translateX(${tx}px) scale(1.12, .92)`, offset: 0.5 },
       { transform: `translateX(${tx}px) scale(.96, 1.05)`, offset: 0.72 },
       { transform: `translateX(${tx}px) scale(1, 1)` },
-    ], { duration: 520, easing: "cubic-bezier(.3,1.2,.4,1)" });
+    ], { duration: 600, easing: "cubic-bezier(.3,1.2,.4,1)" });
     pill._at = { x: tx, w: tw }; // the router starts its own glide from here, so it doesn't jump back
     const href = a.getAttribute("href"), here = location.hash || "#/";
     if (here !== href) location.hash = href;
