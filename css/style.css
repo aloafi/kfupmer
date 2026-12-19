@@ -1738,3 +1738,28 @@ html { scrollbar-gutter: stable; }
 .contrib[data-state="done"] .cx-h::after { content: " ⭐"; }
 
 .priv-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ================================================================== the draggable glass bubble
+   Press: the lens blooms. Drag: it lifts, grows clearer, follows the finger and lights the tab beneath; release snaps it
+   into place with a wobble (fx.js). A faint light drifts inside the lens so it always feels alive. */
+.tabs { touch-action: none; -webkit-user-select: none; user-select: none; }
+.tabs .pill { transform-origin: center; will-change: transform; }
+.tabs.dragging .pill { transition: none; }
+.tabs.press .pill, .tabs.dragging .pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .18));
+  -webkit-backdrop-filter: blur(1.5px) saturate(240%) brightness(1.08) contrast(1.05); backdrop-filter: blur(1.5px) saturate(240%) brightness(1.08) contrast(1.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .98), inset 0 3px 3px #fff, inset 0 -8px 14px rgba(41, 59, 54, .08),
+    0 0 0 .5px rgba(41, 59, 54, .25), 0 18px 34px -10px rgba(41, 59, 54, .5); }
+.tabs.dragging .pill::before { opacity: .9; }
+/* the light that drifts inside the bubble */
+.tabs .pill > i.lens-glint { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.tabs .pill > i.lens-glint::before { content: ""; position: absolute; top: -40%; bottom: -40%; width: 45%; left: -50%; opacity: .55;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0)); animation: lensdrift 4.8s ease-in-out infinite; }
+@keyframes lensdrift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(310%); } }
+.tabs.dragging .pill > i.lens-glint::before { animation-duration: 1.6s; opacity: .8; }
+/* the tab under the finger answers */
+.tabs a { transition: color .25s ease, transform .3s var(--spring-soft); }
+.tabs a.hov { color: var(--green); transform: scale(1.12); }
+.tabs a.hov svg { transform: translateY(-2px); }
+.tabs.dragging a.on:not(.hov) { color: #4F5F59; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .tabs .pill > i.lens-glint::before { animation: none; } .tabs a.hov { transform: none; } }

@@ -41,7 +41,7 @@ function renderTabs() {
     <a href="#/years" data-t="years">${ICON.bars}<span>الحدود</span></a>
     <a href="#/list" data-t="list">${ICON.list}<span>الرغبات</span><b class="badge" data-badge></b></a>
     <a href="#/method" data-t="method">${ICON.info}<span>كيف حسبنا</span></a>
-    <i class="pill" aria-hidden="true"></i>`;
+    <i class="pill" aria-hidden="true"><i class="lens-glint"></i></i>`;
 }
 let lastScore;
 function updateChips() {
@@ -67,7 +67,9 @@ function setActive(t, instant = false) {
   $$("[data-t]").forEach((a) => { const on = a.dataset.t === t; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   const on = tabs.querySelector(".on"), pill = tabs.querySelector(".pill");
   if (!on || !pill) return;
-  const x = on.offsetLeft, w = on.offsetWidth, from = pillAt;
+  // the drag lens (fx.js) may already have carried the bubble here: start from where it really is
+  const x = on.offsetLeft, w = on.offsetWidth, from = pill._at || pillAt;
+  pill._at = null;
   pill.style.width = w + "px"; pill.style.transform = `translateX(${x}px)`; pill.style.opacity = 1;
   pillAt = { x, w };
   if (instant || REDUCED || !from || (from.x === x && from.w === w) || !pill.animate) return;
